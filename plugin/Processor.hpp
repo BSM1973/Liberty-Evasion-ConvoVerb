@@ -171,6 +171,8 @@ public:
  evasion::MidiLearn<count> midi;
  std::atomic<float> outputL{0},outputR{0};
  std::atomic<bool> externalAvailable{false};
+ std::atomic<float> visualLfo{0};
+ std::atomic<double> visualSampleRate{48000};
  std::atomic<double> hostBpm{120};
  std::atomic<bool> tempoAvailable{false};
  AnalysisView analysisView()const{return analyzer.snapshot();}

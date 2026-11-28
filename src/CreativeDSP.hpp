@@ -71,6 +71,7 @@ class CreativeSpace {
  float damping=.5f,attack=.001f,release=.001f,threshold=.1f,ratio=2;
 public:
  void prepare(double rate){sr=rate;fdn.prepare(sr);pitch.prepare(sr);reverse.prepare(sr);mod.prepare(size_t(sr*.065)+8);lastTail={};lfo=0;env=freezeMix=modOffsetL=modOffsetR=0;coef=float(1-std::exp(-1/(.02*sr)));}
+ double visualPhase()const noexcept{return lfo;}
  void configure(const CreativeSettings& s){fdn.configure(s.decay);damping=float(1-std::exp(-2*creativePi*std::min(double(s.dampHz),sr*.45)/sr));attack=float(1-std::exp(-1/(sr*.001*std::max(1.f,s.attack))));release=float(1-std::exp(-1/(sr*.001*std::max(1.f,s.release))));threshold=std::pow(10.f,s.threshold/20);ratio=std::pow(2.f,s.interval/12);}
  Stereo run(Stereo wet,Stereo dry,float detector,const CreativeSettings& s){
   freezeMix+=coef*(s.freeze-freezeMix);

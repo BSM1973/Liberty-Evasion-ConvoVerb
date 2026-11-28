@@ -5,7 +5,7 @@
 #include <thread>
 #include <chrono>
 namespace ec {
-struct IRView {juce::String name,status;std::array<float,512> peaks{};double sourceSeconds=0,editedSeconds=0;};
+struct IRView {juce::String name,status;std::array<float,512> peaks{},editedPeaks{};double sourceSeconds=0,editedSeconds=0;};
 struct IRSource {evasion::IR ir;double rate=48000;juce::String name;};
 inline IRSource loadIR(const juce::String& path){
  juce::AudioFormatManager formats;formats.registerBasicFormats();
@@ -23,6 +23,6 @@ inline IRSource loadIR(const juce::String& path){
 }
 inline IRView makeView(const IRSource& source,const evasion::IR& edited,double sr){
  IRView v;v.name=source.name;v.status="Ready / prepared";size_t n=source.ir[0].size();v.sourceSeconds=n/source.rate;v.editedSeconds=edited[0].size()/sr;
- for(size_t p=0;p<4;++p)for(size_t i=0;i<source.ir[p].size();++i){size_t bin=std::min(size_t(511),i*512/std::max(size_t(1),n));float x=source.ir[p][i];if(std::abs(x)>std::abs(v.peaks[bin]))v.peaks[bin]=x;}return v;
+ for(size_t p=0;p<4;++p)for(size_t i=0;i<source.ir[p].size();++i){size_t bin=std::min(size_t(511),i*512/std::max(size_t(1),n));float x=source.ir[p][i];if(std::abs(x)>std::abs(v.peaks[bin]))v.peaks[bin]=x;}size_t m=edited[0].size();for(size_t p=0;p<4;++p)for(size_t i=0;i<edited[p].size();++i){size_t bin=std::min(size_t(511),i*512/std::max(size_t(1),m));float x=edited[p][i];if(std::abs(x)>std::abs(v.editedPeaks[bin]))v.editedPeaks[bin]=x;}return v;
 }
 }

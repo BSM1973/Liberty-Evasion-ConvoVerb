@@ -4,6 +4,7 @@
 #include "FactoryLibrary.hpp"
 #include "AdvancedDSP.hpp"
 #include "CreativeDSP.hpp"
+#include "VisualMath.hpp"
 #include <set>
 #include <string>
 #include <chrono>
@@ -59,4 +60,6 @@ int main(){
     CreativeSettings all;all.hybrid=.6f;all.shimmer=.6f;all.modDepth=8;all.reverse=.5f;all.dynamic=.5f;creative.prepare(48000);creative.configure(all);double creativeEnergy=0;
     for(int i=0;i<96000;++i){Stereo x{i==0?.5f:0,i==0?.25f:0};auto y=creative.run(x,x,.3f,all);assert(std::isfinite(y[0])&&std::isfinite(y[1]));creativeEnergy+=y[0]*y[0]+y[1]*y[1];}assert(creativeEnergy>1e-10);
     std::cout<<"PASS: creative neutral equality, tempo divisions, pitch octave up/down, freeze energy, combined creative smoke test\n";
+    std::array<Biquad::Coeff,4> curve{};assert(std::abs(eqDb(curve,1000,48000))<1e-9);curve[1]=Biquad::make(Biquad::bell,48000,1000,6,.707f);assert(std::abs(eqDb(curve,1000,48000)-6)<.01);
+    std::cout<<"PASS: EQ display transfer-function identity and measured bell gain\n";
 }
