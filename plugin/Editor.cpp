@@ -64,7 +64,7 @@ class Editor::Surface final:public juce::Component,public juce::FileDragAndDropT
   int total=modal==1?int(evasion::presetCount):int(evasion::spaceCount);
   for(int i=0;i<total;++i){if(category.getSelectedId()>1&&entryCategory(i)!=cat)continue;if(query.isNotEmpty()&&!entryName(i).containsIgnoreCase(query)&&!entryCategory(i).containsIgnoreCase(query))continue;if(onlyFav.getToggleState()&&!p.isFavourite(entryKey(i)))continue;filtered.push_back(i);}
   page=juce::jlimit(0,std::max(0,(int(filtered.size())-1)/8),page);
-  for(int i=0;i<8;++i){int pos=page*8+i;auto* b=rows[size_t(i)];if(!b)continue;bool valid=pos<int(filtered.size());b->setEnabled(valid);b->setVisible(valid);if(valid){int id=filtered[size_t(pos)];b->setButtonText((p.isFavourite(entryKey(id))?"[F]  ":"    ")+entryName(id)+"   /   "+entryCategory(id));b->setToggleState(id==selected,juce::dontSendNotification);}}
+  for(int i=0;i<8;++i){int pos=page*8+i;auto* b=rows[size_t(i)];if(!b)continue;bool valid=pos<int(filtered.size());b->setEnabled(valid);b->setVisible(valid);if(valid){int id=filtered[size_t(pos)];b->setButtonText((p.isFavourite(entryKey(id))?"Fav  ":"    ")+entryName(id)+"   /   "+entryCategory(id));b->setToggleState(id==selected,juce::dontSendNotification);}}
   if(pageLabel)pageLabel->setButtonText(juce::String(int(filtered.size()))+" results  |  "+juce::String(page+1)+"/"+juce::String(std::max(1,(int(filtered.size())+7)/8)));
   if(favoriteButton){favoriteButton->setEnabled(selected>=0);favoriteButton->setButtonText(selected>=0&&p.isFavourite(entryKey(selected))?"Remove favorite":"Add favorite");}
   repaint();
@@ -126,11 +126,11 @@ class Editor::Surface final:public juce::Component,public juce::FileDragAndDropT
   repaint();
  }
  void changeCompare(int to){if(to==compare)return;compareStates[compare]=p.state.copyState();if(compareStates[to].isValid())p.state.replaceState(compareStates[to].createCopy());else compareStates[to]=p.state.copyState();compare=to;repaint();}
- void updatePresetName(const juce::String& name){presetName=name;if(presetButton)presetButton->setButtonText(name+"   v");}
+ void updatePresetName(const juce::String& name){presetName=name;if(presetButton)presetButton->setButtonText(name+"   ");}
  void closeModal(){search.setVisible(false);category.setVisible(false);onlyFav.setVisible(false);rows.fill(nullptr);pageLabel=nullptr;favoriteButton=nullptr;modalButtons.clear();modal=0;spaceSearch.setVisible(true);spaceCategory.setVisible(true);for(auto& b:nav)b->setVisible(true);updateSpaces();for(auto& s:sliders)s->setVisible(true);for(auto& b:switches)b->setVisible(true);for(auto* b:creativeNav)if(b)b->setVisible(tab==4);if(eqGraphButton)eqGraphButton->setVisible(tab==1);repaint();}
  void openModal(int m){
   if(modal)closeModal();modal=m;spaceSearch.setVisible(false);spaceCategory.setVisible(false);for(auto& b:nav)b->setVisible(false);for(auto& s:sliders)s->setVisible(false);for(auto& b:switches)b->setVisible(false);
-  addButton(modalButtons,"x",{1093,203,44,40},[this]{juce::Component::SafePointer<Surface> safe(this);juce::MessageManager::callAsync([safe]{if(safe)safe->closeModal();});});
+  addButton(modalButtons,"Close",{1093,203,44,40},[this]{juce::Component::SafePointer<Surface> safe(this);juce::MessageManager::callAsync([safe]{if(safe)safe->closeModal();});});
   if(m==1||m==3){
    selected=m==1?p.selectedFactory():-1;page=0;fileStatus.clear();category.clear(juce::dontSendNotification);category.addItem("All categories",1);juce::StringArray cats;int total=m==1?int(evasion::presetCount):int(evasion::spaceCount);for(int i=0;i<total;++i)cats.addIfNotAlreadyThere(entryCategory(i));for(int i=0;i<cats.size();++i)category.addItem(cats[i],i+2);category.setSelectedId(1,juce::dontSendNotification);search.setText({},false);onlyFav.setToggleState(false,juce::dontSendNotification);search.setVisible(true);category.setVisible(true);onlyFav.setVisible(true);
    for(int i=0;i<8;++i){rows[size_t(i)]=addButton(modalButtons,"",{355,351+i*39,778,35},[this,i]{int pos=page*8+i;if(pos<int(filtered.size()))loadEntry(filtered[size_t(pos)]);});}
@@ -165,7 +165,7 @@ public:
   search.setBounds(355,290,308,42);search.setTextToShowWhenEmpty("Search names or categories",muted);search.setColour(juce::TextEditor::backgroundColourId,bg);search.setColour(juce::TextEditor::textColourId,white);search.onTextChange=[this]{refreshLibrary(true);};addChildComponent(search);
   category.setBounds(674,290,260,42);category.setColour(juce::ComboBox::backgroundColourId,bg);category.setColour(juce::ComboBox::textColourId,white);category.onChange=[this]{refreshLibrary(true);};addChildComponent(category);
   onlyFav.setBounds(944,290,184,42);onlyFav.onClick=[this]{refreshLibrary(true);};addChildComponent(onlyFav);
-  presetButton=addButton(nav,"Custom settings   v",{445,44,584,41},[this]{openModal(1);});
+  presetButton=addButton(nav,"Custom settings   ",{445,44,584,41},[this]{openModal(1);});
   addButton(nav,"<",{1035,44,33,41},[this]{presetStep(-1);});
   addButton(nav,">",{1075,44,33,41},[this]{presetStep(1);});
   addButton(nav,"SAVE",{1115,44,65,41},[this]{presetFile(true);});
@@ -188,7 +188,7 @@ public:
  ~Surface()override{stopTimer();sliderLinks.clear();switchLinks.clear();setLookAndFeel(nullptr);}
  void paint(juce::Graphics& g)override{
   g.fillAll(bg);g.setGradientFill(juce::ColourGradient(juce::Colour(0xff202b34),0,0,bg,0,108,false));g.fillRect(0,0,1492,106);
-  label(g,"LIBERTY",{26,17,220,20},15,cyan);label(g,juce::String::fromUTF8("\xc3\x89VASION"),{25,40,188,49},36,white);label(g,"CONVOVERB",{210,50,220,38},21,muted);
+  label(g,"LIBERTY MUSIC SOFTWARE",{26,17,390,20},15,cyan);label(g,juce::String::charToString(juce::juce_wchar(0x00c9))+"VASION",{25,40,188,49},36,white);label(g,"CONVOVERB",{210,50,220,38},21,muted);
   label(g,"PRESET",{445,13,250,24},13);label(g,"100 FACTORY PROGRAMS",{990,13,250,24},12);
   g.setColour(edge);g.drawHorizontalLine(105,0,1492);g.drawHorizontalLine(142,0,1492);
   label(g,"PARTITIONED FFT  |  TRUE-STEREO MATRIX",{25,108,950,32},12);label(g,"Beyond Space. Beyond Reality.",{1120,108,344,32},13,muted,juce::Justification::centredRight);

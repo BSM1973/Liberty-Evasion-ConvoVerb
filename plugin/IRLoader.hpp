@@ -13,7 +13,7 @@ inline IRSource loadIR(const juce::String& path){
  if(!reader)throw std::invalid_argument("Cannot open WAV/AIFF; relink the source file");
  auto channels=reader->numChannels;
  if(channels!=1&&channels!=2&&channels!=4)throw std::invalid_argument("Expected mono, stereo or four-channel true stereo");
- if(!std::isfinite(reader->sampleRate)||reader->sampleRate<8000||reader->sampleRate>384000||reader->lengthInSamples<1||reader->lengthInSamples>reader->sampleRate*8)throw std::invalid_argument("Source must be 8 seconds or shorter, 8–384 kHz");
+ if(!std::isfinite(reader->sampleRate)||reader->sampleRate<8000||reader->sampleRate>384000||reader->lengthInSamples<1||reader->lengthInSamples>reader->sampleRate*8)throw std::invalid_argument("Source must be 8 seconds or shorter, 8-384 kHz");
  int n=int(reader->lengthInSamples);juce::AudioBuffer<float> data(int(channels),n);
  if(!reader->read(data.getArrayOfWritePointers(),int(channels),0,n))throw std::invalid_argument("IR decoding failed");
  IRSource result;result.rate=reader->sampleRate;result.name=file.getFileNameWithoutExtension();
