@@ -11,5 +11,8 @@ for p in [Path("plugin/Editor.cpp"), Path("plugin/Processor.hpp"), Path("plugin/
     assert s.isascii(), f"UI source must use ASCII literals or explicit Unicode code points: {p}"
 editor=Path("plugin/Editor.cpp").read_text(encoding="utf-8")
 assert 'LIBERTY MUSIC SOFTWARE' in editor
-assert '0x00c9' in editor, "Preserve the accented product name"
+assert 'label(g,"EVASION"' in editor, "Brand must be EVASION without accent"
+assert '{645,536,160,22}' in editor, "Keep waveform selector away from handles"
+assert Path("plugin/Localization.hpp").read_text(encoding="utf-8").isascii()
+assert 'getSelectedId()==2' in editor, "Language selector must be functional"
 print("PASS UI literal encoding and header branding")

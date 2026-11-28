@@ -1,4 +1,4 @@
-# ÉVASION CONVOVERB — Manuel utilisateur (v0.9)
+# EVASION CONVOVERB — Manuel utilisateur (v0.9.2)
 Liberty Music Software — Beyond Space. Beyond Reality.
 
 ## Installation
@@ -23,4 +23,7 @@ SPACE : Freeze conserve l'énergie du réseau algorithmique FDN (pas une copie e
 FFT stéréo 4096 échantillons, goniomètre, corrélation. Les dessins de propagation sont artistiques. Navigateur : recherche, catégories, favoris, export/import .evpreset. Les presets sauvegardent paramètres et chemins des IR ; les fichiers ne sont pas incorporés. Clic droit sur un paramètre : MIDI Learn, puis déplacer un CC ; supprimer l'affectation ou réinitialiser depuis le menu. Les paramètres sont automatisables, les transformations d'IR sont asynchrones (pas sample-accurate). Sauvegarder le projet et exporter un preset pour transférer les réglages.
 
 ## Réglages et assistance
-Mode Reduced animation pour limiter le rafraîchissement, Lighter space view pour éclaircir la vue. Si le son est absent : vérifier Mix, bypass, mute, gain, bus, fichier IR et état de chargement. Les longues IR denses, les transitions et les très petits buffers peuvent augmenter la charge CPU. Réduire la durée IR ou augmenter le buffer en cas de craquements. Ce manuel décrit la v0.9 ; la validation finale dans les DAW et les installateurs est distincte. Assistance : https://libertymusicsoftware.com/
+Mode Reduced animation pour limiter le rafraîchissement, Lighter space view pour éclaircir la vue. Si le son est absent : vérifier Mix, bypass, mute, gain, bus, fichier IR et état de chargement. Les longues IR denses, les transitions et les très petits buffers peuvent augmenter la charge CPU. Réduire la durée IR ou augmenter le buffer en cas de craquements. Ce manuel décrit la v0.9.2 ; la validation finale dans les DAW et les installateurs est distincte. Assistance : https://libertymusicsoftware.com/
+
+## Langue de l'interface
+Le sélecteur Français / English se trouve dans la barre supérieure. Le français est la langue initiale ; le choix est enregistré localement pour les prochaines instances. Les noms des presets et les identifiants d'automation restent inchangés. Le bouton SOURCE / ÉDITÉE est placé sous la forme d'onde ; les poignées élargies sont accessibles aux deux extrémités.

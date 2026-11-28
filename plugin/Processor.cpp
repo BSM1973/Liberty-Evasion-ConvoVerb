@@ -14,7 +14,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout Processor::layout(){
 Processor::Processor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withInput("Sidechain",juce::AudioChannelSet::stereo(),false).withOutput("Output",juce::AudioChannelSet::stereo(),true)),state(*this,nullptr,"EVASION",layout()){
  for(size_t i=0;i<count;++i){values[i]=state.getRawParameterValue(specs[i].id);parameters[i]=state.getParameter(specs[i].id);}
  favouriteKeys=readGlobalFavourites();
+ english.store(favouriteFile().getSiblingFile("language.txt").loadFileAsString().trim()=="EN");
 }
+void Processor::setLanguage(bool useEnglish){english.store(useEnglish);auto file=favouriteFile().getSiblingFile("language.txt");if(file.getParentDirectory().createDirectory().wasOk())file.replaceWithText(useEnglish?"EN":"FR");}
 bool Processor::isBusesLayoutSupported(const BusesLayout& l)const{
  auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();auto side=l.getChannelSet(true,1);return out==juce::AudioChannelSet::stereo()&&(in==out||in==juce::AudioChannelSet::mono())&&(side.isDisabled()||side==juce::AudioChannelSet::mono()||side==juce::AudioChannelSet::stereo());
 }

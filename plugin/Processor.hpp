@@ -178,7 +178,8 @@ public:
  std::atomic<double> hostBpm{120};
  std::atomic<bool> tempoAvailable{false};
  AnalysisView analysisView()const{return analyzer.snapshot();}
- std::atomic<bool> reduced{false},lighter{false};
+ std::atomic<bool> reduced{false},lighter{false},english{false};
+ void setLanguage(bool useEnglish);
  juce::ValueTree savedPreset;
  Processor();
  ~Processor() override;

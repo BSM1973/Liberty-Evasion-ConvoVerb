@@ -30,6 +30,6 @@ int main(){
  p.resetParameters();p.requestIR(0,{});p.requestIR(1,{});
  p.setNonRealtime(false);p.prepareToPlay(48000,128);
  {ec::Editor editor(p);auto dir=juce::File::getCurrentWorkingDirectory().getChildFile("visual-qa");assert(editor.captureQualityViews(dir));}
- p.releaseResources();std::cout<<"PASS 18 native UI snapshots (six pages, three sizes); visual inspection still required\n";
+ p.releaseResources();std::cout<<"PASS 36 native UI snapshots (six pages, three sizes, two languages); visual inspection still required\n";
  std::cout<<"PASS native processor MIDI, parameter automation, state round trip, offline flag and rate/buffer matrix\n";
 }

@@ -1,4 +1,4 @@
-name: Evasion v0.9.1 - Native plugin
+name: Evasion v0.9.2 - Native plugin
 on:
   push:
     branches: [main]
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evasion-v0.9.1-${{ matrix.os }}
+          name: evasion-v0.9.2-${{ matrix.os }}
           path: |
             dist/*.zip
             build/Testing/Temporary/LastTest.log

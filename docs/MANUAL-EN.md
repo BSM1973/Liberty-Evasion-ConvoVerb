@@ -1,4 +1,4 @@
-# ÉVASION CONVOVERB — User manual (v0.9)
+# EVASION CONVOVERB — User manual (v0.9.2)
 Liberty Music Software — Beyond Space. Beyond Reality.
 
 ## Installation
@@ -23,4 +23,7 @@ SPACE: Freeze sustains the algorithmic FDN energy (not an exact convolution-tail
 Stereo 4096-sample FFT, vectorscope and correlation. Propagation visuals are artistic. Search/category/favorites, import/export .evpreset. Presets store parameter state and IR paths, not the actual files. Right-click a parameter for MIDI Learn, move a CC, clear assignment or reset from menu. Parameters are automatable; asynchronous IR transforms are not sample-accurate. Save the DAW project and export presets to transfer settings.
 
 ## Settings and troubleshooting
-Reduced animation lowers UI update rate; Lighter space view brightens artwork. For silence, check Mix, bypass, mute, gain, bus routing, IR source and loading status. Dense long IRs, transitions and low buffers may increase CPU load; shorten IRs or increase buffer if needed. This manual documents v0.9; final DAW and installer qualification is separate. Support: https://libertymusicsoftware.com/
+Reduced animation lowers UI update rate; Lighter space view brightens artwork. For silence, check Mix, bypass, mute, gain, bus routing, IR source and loading status. Dense long IRs, transitions and low buffers may increase CPU load; shorten IRs or increase buffer if needed. This manual documents v0.9.2; final DAW and installer qualification is separate. Support: https://libertymusicsoftware.com/
+
+## Interface language
+Use the Français / English selector in the upper bar. French is the initial language; the selection is saved locally for future instances. Preset names and automation identifiers remain unchanged. The SOURCE / EDITED button is below the waveform; enlarged handles are accessible at both ends.
