@@ -23,7 +23,7 @@ struct StereoDelay{
   double p=double(write)-1-std::clamp(delay,0.,double(memory.size()-3));while(p<0)p+=memory.size();
   size_t i=size_t(p),j=(i+1)%memory.size();float f=float(p-i);return memory[i][c]+f*(memory[j][c]-memory[i][c]);
  }
- Stereo tap(double delay)const{return {tap(0,delay),tap(1,delay)};}
+ Stereo tap(double delay)const{double p=double(write)-1-std::clamp(delay,0.,double(memory.size()-3));if(p<0)p+=memory.size();size_t i=size_t(p),j=(i+1)%memory.size();float f=float(p-i);return {memory[i][0]+f*(memory[j][0]-memory[i][0]),memory[i][1]+f*(memory[j][1]-memory[i][1])};}
 };
 struct PitchHeads{
  StereoDelay line;double phase=0,window=3840;
@@ -42,7 +42,7 @@ struct ReverseHeads{
  Stereo run(Stereo x,float ms,float curve,bool enabled){
   line.push(x);if(!enabled)return x;
   double length=std::clamp(double(ms)*.001*rate,32.,rate);phase=wrap01(phase+1/length);double q=wrap01(phase+.5);
-  float a=float(std::pow(.5-.5*std::cos(2*creativePi*phase),curve)),b=float(std::pow(.5-.5*std::cos(2*creativePi*q),curve));float norm=1/std::max(.001f,a+b);
+  double wa=.5-.5*std::cos(2*creativePi*phase),wb=.5-.5*std::cos(2*creativePi*q);float a=float(curve==1.f?wa:std::pow(wa,curve)),b=float(curve==1.f?wb:std::pow(wb,curve));float norm=1/std::max(.001f,a+b);
   auto u=line.tap(3+2*phase*length),v=line.tap(3+2*q*length);return {(u[0]*a+v[0]*b)*norm,(u[1]*a+v[1]*b)*norm};
  }
 };
@@ -69,10 +69,11 @@ class CreativeSpace {
  FDN fdn;PitchHeads pitch;ReverseHeads reverse;StereoDelay mod;
  Stereo lastTail{};double sr=48000,lfo=0;float env=0,coef=.001f,freezeMix=0,modOffsetL=0,modOffsetR=0;
  float damping=.5f,attack=.001f,release=.001f,threshold=.1f,ratio=2;
+ std::array<float,6> previousConfig{};
 public:
- void prepare(double rate){sr=rate;fdn.prepare(sr);pitch.prepare(sr);reverse.prepare(sr);mod.prepare(size_t(sr*.065)+8);lastTail={};lfo=0;env=freezeMix=modOffsetL=modOffsetR=0;coef=float(1-std::exp(-1/(.02*sr)));}
+ void prepare(double rate){sr=rate;fdn.prepare(sr);pitch.prepare(sr);reverse.prepare(sr);mod.prepare(size_t(sr*.065)+8);lastTail={};previousConfig.fill(-9999);lfo=0;env=freezeMix=modOffsetL=modOffsetR=0;coef=float(1-std::exp(-1/(.02*sr)));}
  double visualPhase()const noexcept{return lfo;}
- void configure(const CreativeSettings& s){fdn.configure(s.decay);damping=float(1-std::exp(-2*creativePi*std::min(double(s.dampHz),sr*.45)/sr));attack=float(1-std::exp(-1/(sr*.001*std::max(1.f,s.attack))));release=float(1-std::exp(-1/(sr*.001*std::max(1.f,s.release))));threshold=std::pow(10.f,s.threshold/20);ratio=std::pow(2.f,s.interval/12);}
+ void configure(const CreativeSettings& s){std::array<float,6> config{s.decay,s.dampHz,s.attack,s.release,s.threshold,s.interval};if(config==previousConfig)return;previousConfig=config;fdn.configure(s.decay);damping=float(1-std::exp(-2*creativePi*std::min(double(s.dampHz),sr*.45)/sr));attack=float(1-std::exp(-1/(sr*.001*std::max(1.f,s.attack))));release=float(1-std::exp(-1/(sr*.001*std::max(1.f,s.release))));threshold=std::pow(10.f,s.threshold/20);ratio=std::pow(2.f,s.interval/12);}
  Stereo run(Stereo wet,Stereo dry,float detector,const CreativeSettings& s){
   freezeMix+=coef*(s.freeze-freezeMix);
   Stereo excitation{wet[0]*(1-s.hybrid)+dry[0]*s.hybrid,wet[1]*(1-s.hybrid)+dry[1]*s.hybrid};

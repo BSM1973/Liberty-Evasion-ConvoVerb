@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "Convolution.hpp"
+#include "NonUniform.hpp"
 #include "MidiLearn.hpp"
 #include "IRLoader.hpp"
 #include "FactoryLibrary.hpp"
@@ -110,9 +111,9 @@ inline evasion::IR makeIR(double sr,int engine){
 }
 class Processor final:public juce::AudioProcessor {
  struct Path{
-  std::unique_ptr<evasion::TrueStereoConvolver> conv, incoming;
-  std::atomic<evasion::TrueStereoConvolver*> pending{nullptr},retired{nullptr};
-  int transition=0,warmup=0,fadeSamples=2400;
+  std::unique_ptr<evasion::NonUniformConvolver> conv, incoming;
+  std::atomic<evasion::NonUniformConvolver*> pending{nullptr},retired{nullptr};
+  int transition=0,warmup=0,fadeSamples=2400;size_t stagger=0;
   ~Path(){delete pending.exchange(nullptr);delete retired.exchange(nullptr);}
   void clearQueues(){delete pending.exchange(nullptr);delete retired.exchange(nullptr);incoming.reset();transition=warmup=0;}
   std::vector<std::array<float,2>> delay;
@@ -120,7 +121,8 @@ class Processor final:public juce::AudioProcessor {
   float delaySmooth=0;
   std::array<float,2> lp{};
   void prepare(double sr,int id);
-  std::array<float,2> run(float l,float r,float delaySamples,float damping,float width,float gain,float pan,float mute,float smooth);
+  std::array<float,2> run(float l,float r,float delaySamples,float damping,float width,float gain,float pan,float mute,float smooth,bool allowAdopt);
+  bool transitioning()const noexcept{return incoming!=nullptr;}
  };
  std::array<Path,2> engines;
  std::array<std::array<float,2>,256> dry{};

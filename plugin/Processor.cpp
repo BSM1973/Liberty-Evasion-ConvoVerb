@@ -18,14 +18,14 @@ Processor::Processor():AudioProcessor(BusesProperties().withInput("Input",juce::
 bool Processor::isBusesLayoutSupported(const BusesLayout& l)const{
  auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();auto side=l.getChannelSet(true,1);return out==juce::AudioChannelSet::stereo()&&(in==out||in==juce::AudioChannelSet::mono())&&(side.isDisabled()||side==juce::AudioChannelSet::mono()||side==juce::AudioChannelSet::stereo());
 }
-void Processor::Path::prepare(double sr,int id){clearQueues();conv=std::make_unique<evasion::TrueStereoConvolver>();conv->prepare(makeIR(sr,id),128);fadeSamples=std::max(1,int(sr*.05));delay.assign(size_t(std::ceil(sr*4.0))+3,{0,0});pos=0;delaySmooth=0;lp={};}
-std::array<float,2> Processor::Path::run(float l,float r,float ds,float damping,float width,float gain,float pan,float mute,float smooth){
+void Processor::Path::prepare(double sr,int id){clearQueues();stagger=size_t(id)*32;conv=std::make_unique<evasion::NonUniformConvolver>();conv->prepare(makeIR(sr,id),128,true,stagger);fadeSamples=std::max(1,int(sr*.05));delay.assign(size_t(std::ceil(sr*4.0))+3,{0,0});pos=0;delaySmooth=0;lp={};}
+std::array<float,2> Processor::Path::run(float l,float r,float ds,float damping,float width,float gain,float pan,float mute,float smooth,bool allowAdopt){
  delaySmooth+=smooth*(ds-delaySmooth);
  delay[pos]={l,r};
  float rd=float(pos)-juce::jlimit(0.f,float(delay.size()-2),delaySmooth);if(rd<0)rd+=float(delay.size());
  auto i=size_t(rd),j=(i+1)%delay.size();float f=rd-float(i);
  float dl=delay[i][0]+f*(delay[j][0]-delay[i][0]),dr=delay[i][1]+f*(delay[j][1]-delay[i][1]);
- if(!incoming&&retired.load(std::memory_order_acquire)==nullptr){if(auto* next=pending.exchange(nullptr,std::memory_order_acq_rel)){incoming.reset(next);warmup=128;transition=0;}}
+ if(allowAdopt&&!incoming&&retired.load(std::memory_order_acquire)==nullptr){if(auto* next=pending.exchange(nullptr,std::memory_order_acq_rel)){incoming.reset(next);warmup=128;transition=0;}}
  auto wet=conv->process(dl,dr);
  if(incoming){auto nw=incoming->process(dl,dr);if(warmup>0)--warmup;else{float t=float(++transition)/float(fadeSamples);for(size_t ch=0;ch<2;++ch)wet[ch]+=t*(nw[ch]-wet[ch]);if(transition>=fadeSamples){retired.store(conv.release(),std::memory_order_release);conv=std::move(incoming);transition=0;}}}
  pos=(pos+1)%delay.size();
@@ -33,7 +33,7 @@ std::array<float,2> Processor::Path::run(float l,float r,float ds,float damping,
  float mid=(wet[0]+wet[1])*.5f,side=(wet[0]-wet[1])*.5f*width;
  return {(mid+side)*gain*(1-std::max(0.f,pan))*(1-mute),(mid-side)*gain*(1+std::min(0.f,pan))*(1-mute)};
 }
-void Processor::prepareToPlay(double sr,int){ready=false;stopIRWorker();clearAudition();rate=sr;align={};alignCursor=0;eq={};crossover={};phaseBlend={};gateControl={};analyzer.reset(sr);creative.prepare(sr);visualSampleRate.store(sr);visualLfo.store(0);hostBpm.store(120);tempoAvailable.store(false);routeMode=requestedRoute=int(values[45]->load());routeGain=1;for(int i=0;i<2;++i)engines[size_t(i)].prepare(sr,i);dry={};cursor=0;low={};envelope=0;gateGain=1;smooth=float(1-std::exp(-1/(.02*sr)));for(size_t i=0;i<count;++i)smoothed[i]=values[i]->load();for(size_t e=0;e<2;++e)engines[e].delaySmooth=smoothed[e*6]*float(sr*.001);setLatencySamples(256);for(int e=0;e<2;++e){try{auto source=sourceFor(e,irPath(e),sr);auto edited=evasion::transformIR(source.ir,source.rate,sr,editFor(e));engines[size_t(e)].conv->prepare(edited,128);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,edited,sr);}catch(const std::exception& ex){auto source=sourceFor(e,{},sr);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,source.ir,sr);irViews[size_t(e)].status=ex.what();}}ready=true;stopWorker.store(false);irWorker=std::thread([this]{runIRWorker();});}
+void Processor::prepareToPlay(double sr,int){ready=false;stopIRWorker();clearAudition();rate=sr;align={};alignCursor=0;eq={};crossover={};phaseBlend={};gateControl={};analyzer.reset(sr);creative.prepare(sr);visualSampleRate.store(sr);visualLfo.store(0);hostBpm.store(120);tempoAvailable.store(false);routeMode=requestedRoute=int(values[45]->load());routeGain=1;for(int i=0;i<2;++i)engines[size_t(i)].prepare(sr,i);dry={};cursor=0;low={};envelope=0;gateGain=1;smooth=float(1-std::exp(-1/(.02*sr)));for(size_t i=0;i<count;++i)smoothed[i]=values[i]->load();for(size_t e=0;e<2;++e)engines[e].delaySmooth=smoothed[e*6]*float(sr*.001);setLatencySamples(256);for(int e=0;e<2;++e){try{auto source=sourceFor(e,irPath(e),sr);auto edited=evasion::transformIR(source.ir,source.rate,sr,editFor(e));engines[size_t(e)].conv->prepare(edited,128,true,size_t(e)*32);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,edited,sr);}catch(const std::exception& ex){auto source=sourceFor(e,{},sr);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,source.ir,sr);irViews[size_t(e)].status=ex.what();}}ready=true;stopWorker.store(false);irWorker=std::thread([this]{runIRWorker();});}
 void Processor::process(juce::AudioBuffer<float>& b,juce::MidiBuffer& messages,bool bypassed){
  juce::ScopedNoDenormals noDenormals;
  if(!ready)return;
@@ -62,11 +62,11 @@ void Processor::process(juce::AudioBuffer<float>& b,juce::MidiBuffer& messages,b
   float step=float(1/(rate*.015));if(requestedRoute!=routeMode){routeGain=std::max(0.f,routeGain-step);if(routeGain<=0){routeMode=requestedRoute;align={};}}else routeGain=std::min(1.f,routeGain+step);
   auto mode=static_cast<evasion::Route>(routeMode);
   crossover[0]+=splitCoef*(l-crossover[0]);crossover[1]+=splitCoef*(r-crossover[1]);auto ins=evasion::routeInput(mode,{l,r},crossover);
-  auto a=engines[0].run(ins.a[0],ins.a[1],(s[0]*float(rate*.001)*(1-s[86])+syncA*s[86]),dampA,s[2]*.01f,db(s[3]),s[4]*.01f,s[5],smooth);
+  auto a=engines[0].run(ins.a[0],ins.a[1],(s[0]*float(rate*.001)*(1-s[86])+syncA*s[86]),dampA,s[2]*.01f,db(s[3]),s[4]*.01f,s[5],smooth,!engines[1].transitioning());
   for(auto& q:eq[0])a=q.run(a,smooth);
   float polA=1-2*s[61],polB=1-2*s[72];for(auto& x:a)x*=polA;
   if(mode==evasion::Route::serial)ins.b=a;
-  auto z=engines[1].run(ins.b[0],ins.b[1],(s[6]*float(rate*.001)*(1-s[88])+syncB*s[88]),dampB,s[8]*.01f,db(s[9]),s[10]*.01f,s[11],smooth);
+  auto z=engines[1].run(ins.b[0],ins.b[1],(s[6]*float(rate*.001)*(1-s[88])+syncB*s[88]),dampB,s[8]*.01f,db(s[9]),s[10]*.01f,s[11],smooth,!engines[0].transitioning());
   for(auto& q:eq[1])z=q.run(z,smooth);for(auto& x:z)x*=polB;
   auto da=align[0][alignCursor],dz=align[1][alignCursor];align[0][alignCursor]=a;align[1][alignCursor]=z;alignCursor=(alignCursor+1)%128;
   a=da;if(mode!=evasion::Route::serial)z=dz;
@@ -135,7 +135,7 @@ void Processor::runIRWorker(){
    try{if(!cached[k]){sources[k]=sourceFor(e,path,rate);cached[k]=true;}
     evasion::IREdit x{edit[0],edit[1],edit[2],edit[3],edit[4],edit[5],edit[6],edit[7]>.5f,edit[8]>.5f};
     auto edited=evasion::transformIR(sources[k].ir,sources[k].rate,rate,x);
-    auto next=std::make_unique<evasion::TrueStereoConvolver>();next->prepare(edited,128);
+    auto next=std::make_unique<evasion::NonUniformConvolver>();next->prepare(edited,128,true,size_t(e)*32);
     if(stopWorker.load())break;
     bool stale=irPath(e)!=path||irRevision[k].load()!=rev;for(size_t j=0;j<9;++j)stale|=values[27+k*9+j]->load()!=edit[j];if(stale){last[k].fill(-9999);continue;}
     auto view=makeView(sources[k],edited,rate);

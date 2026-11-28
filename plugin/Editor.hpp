@@ -9,5 +9,6 @@ public:
  explicit Editor(Processor&);
  ~Editor() override;
  void resized()override;
+ bool captureQualityViews(const juce::File& directory);
 };
 }

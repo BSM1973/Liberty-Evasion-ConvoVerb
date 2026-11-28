@@ -154,6 +154,7 @@ class Editor::Surface final:public juce::Component,public juce::FileDragAndDropT
   for(size_t i=0;i<ir.size();++i)if(ir[i]!=0){float x=r.getX()+r.getWidth()*float(i)/float(ir.size()-1),y=r.getCentreY()-ir[i]/maxV*r.getHeight()*.46f;g.drawLine(x,float(r.getCentreY()),x,y,1.5f);}
  }
 public:
+ void selectQualityView(int view){if(modal)closeModal();if(view<4)setTab(view);else openModal(view==4?1:2);}
  bool isInterestedInFileDrag(const juce::StringArray& files)override{if(files.isEmpty()||modal)return false;auto ext=juce::File(files[0]).getFileExtension().toLowerCase();return ext==".wav"||ext==".aif"||ext==".aiff";}
  void filesDropped(const juce::StringArray& files,int,int)override{if(isInterestedInFileDrag(files))p.requestIR(engine,files[0]);}
  void mouseDown(const juce::MouseEvent& e)override{if(modal==5&&juce::Rectangle<int>(385,330,712,360).contains(e.getPosition())){int base=51+engine*11;float hz=float(20*std::pow(1000.,(e.x-385)/712.));int offsets[]={0,2,5,7};int k=0;double nearest=100;for(int i:offsets){double distance=std::abs(std::log(hz/std::max(20.f,p.value(specs[base+i].id))));if(distance<nearest){nearest=distance;k=i;}}eqFreq=p.state.getParameter(specs[base+k].id);eqGain=p.state.getParameter(specs[base+k+1].id);if(eqFreq)eqFreq->beginChangeGesture();if(eqGain)eqGain->beginChangeGesture();mouseDrag(e);return;}if(showEdited||modal||!juce::Rectangle<int>(366,475,704,62).contains(e.getPosition()))return;auto prefix=engine==0?"a_":"b_";float x=(e.x-366)*100.f/704.f;dragMarker=std::abs(x-p.value(juce::String(prefix)+"start"))<=std::abs(x-p.value(juce::String(prefix)+"end"))?0:1;markerParameter=p.state.getParameter(juce::String(prefix)+(dragMarker==0?"start":"end"));if(markerParameter){markerParameter->beginChangeGesture();updateMarker(e.x);}}
@@ -260,5 +261,15 @@ Editor::Editor(Processor& p):AudioProcessorEditor(&p),surface(std::make_unique<S
  addAndMakeVisible(*surface);setResizable(true,true);setResizeLimits(895,595,2048,1360);if(auto* c=getConstrainer())c->setFixedAspectRatio(1492.0/991.0);setSize(1119,743);
 }
 Editor::~Editor()=default;
+bool Editor::captureQualityViews(const juce::File& directory){
+ if(!directory.createDirectory().wasOk())return false;
+ const char* names[]={"01-IR-EDIT","02-TONE","03-DYNAMICS","04-DUAL-ENGINE","05-PRESET-BROWSER","06-SETTINGS"};
+ const int widths[]={895,1119,2048},heights[]={595,743,1360};
+ setVisible(true);juce::PNGImageFormat png;
+ for(int size=0;size<3;++size){setSize(widths[size],heights[size]);for(int i=0;i<6;++i){surface->selectQualityView(i);auto image=createComponentSnapshot(getLocalBounds(),true,1.f);if(!image.isValid()||image.getWidth()!=widths[size]||image.getHeight()!=heights[size])return false;
+  auto file=directory.getChildFile(juce::String(widths[size])+"-"+names[i]+".png");file.deleteFile();auto stream=file.createOutputStream();if(!stream||!png.writeImageToStream(image,*stream))return false;
+ }}
+ return true;
+}
 void Editor::resized(){if(surface){float scale=std::min(getWidth()/1492.f,getHeight()/991.f);surface->setTransform(juce::AffineTransform::scale(scale).translated((getWidth()-1492*scale)*.5f,(getHeight()-991*scale)*.5f));}}
 }
