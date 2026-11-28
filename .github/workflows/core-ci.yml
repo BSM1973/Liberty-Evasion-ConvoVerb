@@ -38,7 +38,10 @@ jobs:
           bundle="build/EvasionConvoVerb_artefacts/Release/AU/Evasion ConvoVerb.component"
           codesign --force --deep --sign - "$bundle"
           ditto "$bundle" "$HOME/Library/Audio/Plug-Ins/Components/Evasion ConvoVerb.component"
-          auval -v aufx EvCv Lbms 2>&1 | tee build/auval.log
+          type="$(/usr/libexec/PlistBuddy -c 'Print :AudioComponents:0:type' "$bundle/Contents/Info.plist")"
+          subtype="$(/usr/libexec/PlistBuddy -c 'Print :AudioComponents:0:subtype' "$bundle/Contents/Info.plist")"
+          manufacturer="$(/usr/libexec/PlistBuddy -c 'Print :AudioComponents:0:manufacturer' "$bundle/Contents/Info.plist")"
+          auval -v "$type" "$subtype" "$manufacturer" 2>&1 | tee build/auval.log
           grep -F 'AU VALIDATION SUCCEEDED' build/auval.log
       - name: Package macOS bundles
         if: runner.os == 'macOS'
