@@ -27,13 +27,14 @@ std::array<float,2> Processor::Path::run(float l,float r,float ds,float damping,
  float mid=(wet[0]+wet[1])*.5f,side=(wet[0]-wet[1])*.5f*width;
  return {(mid+side)*gain*(1-std::max(0.f,pan))*(1-mute),(mid-side)*gain*(1+std::min(0.f,pan))*(1-mute)};
 }
-void Processor::prepareToPlay(double sr,int){ready=false;stopIRWorker();rate=sr;for(int i=0;i<2;++i)engines[size_t(i)].prepare(sr,i);dry={};cursor=0;low={};envelope=0;gateGain=1;smooth=float(1-std::exp(-1/(.02*sr)));for(size_t i=0;i<count;++i)smoothed[i]=values[i]->load();for(size_t e=0;e<2;++e)engines[e].delaySmooth=smoothed[e*6]*float(sr*.001);setLatencySamples(128);for(int e=0;e<2;++e){try{auto source=sourceFor(e,irPath(e),sr);auto edited=evasion::transformIR(source.ir,source.rate,sr,editFor(e));engines[size_t(e)].conv->prepare(edited,128);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,edited,sr);}catch(const std::exception& ex){auto source=sourceFor(e,{},sr);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,source.ir,sr);irViews[size_t(e)].status=ex.what();}}ready=true;stopWorker.store(false);irWorker=std::thread([this]{runIRWorker();});}
+void Processor::prepareToPlay(double sr,int){ready=false;stopIRWorker();clearAudition();rate=sr;for(int i=0;i<2;++i)engines[size_t(i)].prepare(sr,i);dry={};cursor=0;low={};envelope=0;gateGain=1;smooth=float(1-std::exp(-1/(.02*sr)));for(size_t i=0;i<count;++i)smoothed[i]=values[i]->load();for(size_t e=0;e<2;++e)engines[e].delaySmooth=smoothed[e*6]*float(sr*.001);setLatencySamples(128);for(int e=0;e<2;++e){try{auto source=sourceFor(e,irPath(e),sr);auto edited=evasion::transformIR(source.ir,source.rate,sr,editFor(e));engines[size_t(e)].conv->prepare(edited,128);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,edited,sr);}catch(const std::exception& ex){auto source=sourceFor(e,{},sr);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,source.ir,sr);irViews[size_t(e)].status=ex.what();}}ready=true;stopWorker.store(false);irWorker=std::thread([this]{runIRWorker();});}
 void Processor::process(juce::AudioBuffer<float>& b,juce::MidiBuffer& messages,bool bypassed){
  juce::ScopedNoDenormals noDenormals;
  if(!ready||b.getNumChannels()<2)return;
  for(const auto metadata:messages){auto m=metadata.getMessage();if(m.isController())midi.onCC(m.getChannel(),m.getControllerNumber(),m.getControllerValue(),[this](size_t i,float v)noexcept{parameters[i]->setValueNotifyingHost(v);});}
  messages.clear();
  std::array<float,count> target{};for(size_t i=0;i<count;++i)target[i]=values[i]->load();if(bypassed)target[17]=1;
+ if(auditionRetired.load(std::memory_order_acquire)==nullptr){if(auto* next=auditionPending.exchange(nullptr,std::memory_order_acq_rel)){auditionRetired.store(auditionActive.release(),std::memory_order_release);auditionActive.reset(next);auditionPos=0;}}
  auto* left=b.getWritePointer(0);auto* right=b.getWritePointer(1);bool mono=getTotalNumInputChannels()==1;float peakL=0,peakR=0;
  const auto coef=[this](float hz){return float(1-std::exp(-juce::MathConstants<double>::twoPi*std::min(double(hz),rate*.45)/rate));};
  const auto timeCoef=[this](float ms){return float(1-std::exp(-1/(rate*.001*std::max(1.f,ms))));};
@@ -51,23 +52,50 @@ void Processor::process(juce::AudioBuffer<float>& b,juce::MidiBuffer& messages,b
   float dynamic=duckGain*(1-s[24]*(1-gateGain)),m=s[12]*.01f,mix=s[13]*.01f,wetSolo=s[16],outGain=db(s[15]),inGain=db(s[14]);
   std::array<float,2> out{};
   for(size_t c=0;c<2;++c){float wet=(a[c]*(1-m)+z[c]*m);low[c]+=hp*(wet-low[c]);wet=(wet-low[c])*dynamic;float active=((1-wetSolo)*(1-mix)*drySignal[c]*inGain+(mix+(1-mix)*wetSolo)*wet)*outGain;out[c]=active*(1-s[17])+drySignal[c]*s[17];}
-  left[n]=out[0];right[n]=out[1];peakL=std::max(peakL,std::abs(out[0]));peakR=std::max(peakR,std::abs(out[1]));
+  if(auditionActive&&auditionPos<auditionActive->samples.size()){auto sample=auditionActive->samples[auditionPos++];if(!bypassed&&s[17]<.5f&&!isNonRealtime()){out[0]+=sample[0];out[1]+=sample[1];}}left[n]=out[0];right[n]=out[1];peakL=std::max(peakL,std::abs(out[0]));peakR=std::max(peakR,std::abs(out[1]));
  }
  outputL.store(peakL);outputR.store(peakR);
 }
-Processor::~Processor(){stopIRWorker();}
-void Processor::releaseResources(){ready=false;stopIRWorker();}
+Processor::~Processor(){stopIRWorker();clearAudition();}
+void Processor::releaseResources(){ready=false;stopIRWorker();clearAudition();}
 void Processor::stopIRWorker(){stopWorker.store(true);if(irWorker.joinable())irWorker.join();}
 juce::String Processor::irPath(int e)const{std::lock_guard<std::mutex> lock(irMutex);return irPaths[size_t(e)];}
 IRView Processor::irView(int e)const{std::lock_guard<std::mutex> lock(irMutex);return irViews[size_t(e)];}
 juce::StringArray Processor::library()const{std::lock_guard<std::mutex> lock(irMutex);return irLibrary;}
-void Processor::requestIR(int e,const juce::String& path){std::lock_guard<std::mutex> lock(irMutex);irPaths[size_t(e)]=path;irRevision[size_t(e)].fetch_add(1);if(path.isNotEmpty())irLibrary.addIfNotAlreadyThere(path);irViews[size_t(e)].status="Loading / preparing";}
-IRSource Processor::sourceFor(int e,const juce::String& path,double sr)const{if(path.isNotEmpty())return loadIR(path);return {makeIR(sr,e),sr,e==0?"Modern Room":"Glass Hall"};}
+void Processor::requestIR(int e,const juce::String& path){factoryProgram.store(-1);std::lock_guard<std::mutex> lock(irMutex);irPaths[size_t(e)]=path;irRevision[size_t(e)].fetch_add(1);if(path.isNotEmpty()&&!path.startsWith("factory:"))irLibrary.addIfNotAlreadyThere(path);irViews[size_t(e)].status="Loading / preparing";}
+IRSource Processor::sourceFor(int e,const juce::String& path,double sr)const{if(path.startsWith("factory:")){int i=path.substring(8).getIntValue();if(i<0||i>=int(evasion::spaceCount)||path!="factory:"+juce::String(i))throw std::invalid_argument("Invalid factory ID");return {evasion::factoryIR(size_t(i),sr),sr,evasion::spaces[i].name};}if(path.isNotEmpty())return loadIR(path);return {makeIR(sr,e),sr,e==0?"Modern Room":"Glass Hall"};}
 evasion::IREdit Processor::editFor(int e)const{size_t i=27+size_t(e)*9;evasion::IREdit x;x.size=values[i]->load();x.decay=values[i+1]->load();x.start=values[i+2]->load();x.end=values[i+3]->load();x.fadeIn=values[i+4]->load();x.fadeOut=values[i+5]->load();x.earlyLate=values[i+6]->load();x.reverse=values[i+7]->load()>.5f;x.normalize=values[i+8]->load()>.5f;return x;}
+void Processor::selectSpace(int e,int i){if(e<0||e>1||i<0||i>=int(evasion::spaceCount))return;factoryProgram.store(-1);requestIR(e,"factory:"+juce::String(i));}
+void Processor::applyFactoryPreset(int i){
+ if(i<0||i>=int(evasion::presetCount))return;
+ const auto& v=evasion::presets[i];
+ std::array<float,count> settings{};for(size_t j=0;j<count;++j)settings[j]=specs[j].def;
+ settings[0]=v.pre;settings[6]=v.pre*.6f;settings[1]=v.damp;settings[7]=v.damp*.85f;
+ settings[2]=v.width;settings[8]=v.width*.9f;settings[12]=v.morph;settings[13]=v.mix;settings[18]=v.lowcut;settings[19]=v.duck;settings[28]=v.decay;settings[37]=v.decay*.92f;
+ if(v.family==1&&v.variant==8){settings[24]=1;settings[25]=-36;settings[26]=150;}
+ // Update both source IDs as one request. Worker rejects superseded transforms.
+ {std::lock_guard<std::mutex> lock(irMutex);irPaths[0]="factory:"+juce::String(v.a);irPaths[1]="factory:"+juce::String(v.b);for(size_t j=0;j<2;++j){irRevision[j].fetch_add(1);irViews[j].status="Loading factory space";}}
+ for(size_t j=0;j<count;++j){auto* q=parameters[j];q->beginChangeGesture();q->setValueNotifyingHost(q->convertTo0to1(settings[j]));q->endChangeGesture();}
+ factoryProgram.store(i);
+}
+bool Processor::isFavourite(const juce::String& key)const{std::lock_guard<std::mutex> lock(irMutex);return favouriteKeys.contains(key);}
+void Processor::toggleFavourite(const juce::String& key){std::lock_guard<std::mutex> lock(irMutex);if(favouriteKeys.contains(key))favouriteKeys.removeString(key);else favouriteKeys.add(key);}
+void Processor::requestIRExport(int e,const juce::String& path){std::lock_guard<std::mutex> lock(irMutex);exportEngine=e;exportPath=path;}
+void Processor::clearAudition(){delete auditionPending.exchange(nullptr);delete auditionRetired.exchange(nullptr);auditionActive.reset();auditionPos=0;auditionRequest.store(-1);}
+void Processor::processLibraryJobs(){
+ delete auditionRetired.exchange(nullptr,std::memory_order_acq_rel);
+ int listen=auditionRequest.exchange(-1),save=-1;juce::String destination;{std::lock_guard<std::mutex> lock(irMutex);save=exportEngine;destination=exportPath;exportEngine=-1;exportPath.clear();}
+ for(int job=0;job<2;++job){int e=job==0?listen:save;if(e<0||e>1)continue;try{
+  auto source=sourceFor(e,irPath(e),rate);auto edited=evasion::transformIR(source.ir,source.rate,rate,editFor(e));size_t n=edited[0].size();
+  if(job==0){auto a=std::make_unique<Audition>();a->samples.resize(n);float peak=0;for(size_t k=0;k<n;++k){a->samples[k]={edited[0][k]+edited[2][k],edited[1][k]+edited[3][k]};peak=std::max({peak,std::abs(a->samples[k][0]),std::abs(a->samples[k][1])});}for(auto& frame:a->samples)for(auto& x:frame)x*=.25f/std::max(.25f,peak);delete auditionPending.exchange(a.release(),std::memory_order_acq_rel);}
+  else{for(auto& channel:edited)for(float x:channel)if(std::abs(x)>1.f)throw std::invalid_argument("IR exceeds PCM full scale; enable Normalize before export");juce::File file(destination);if(file.existsAsFile())throw std::invalid_argument("Choose a new filename for IR export");auto stream=file.createOutputStream();if(!stream)throw std::invalid_argument("Cannot create WAV");juce::WavAudioFormat wav;std::unique_ptr<juce::AudioFormatWriter> writer(wav.createWriterFor(stream.get(),rate,4,24,{},0));if(!writer)throw std::invalid_argument("Cannot create four-channel WAV");stream.release();juce::AudioBuffer<float> b(4,int(n));for(int ch=0;ch<4;++ch)b.copyFrom(ch,0,edited[size_t(ch)].data(),int(n));if(!writer->writeFromAudioSampleBuffer(b,0,int(n)))throw std::invalid_argument("WAV write failed");writer.reset();std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)].status="Edited four-channel WAV exported";}
+ }catch(const std::exception& ex){std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)].status=ex.what();}}
+}
 void Processor::runIRWorker(){
  std::array<juce::String,2> lastPath;std::array<std::array<float,9>,2> last{};for(auto& v:last)v.fill(-9999);
  std::array<IRSource,2> sources;std::array<bool,2> cached{};std::array<unsigned,2> revision{};
  while(!stopWorker.load()){
+  processLibraryJobs();
   for(int e=0;e<2&&!stopWorker.load();++e){size_t k=size_t(e);auto& engine=engines[k];delete engine.retired.exchange(nullptr,std::memory_order_acq_rel);
    auto path=irPath(e);std::array<float,9> edit{};for(size_t j=0;j<9;++j)edit[j]=values[27+k*9+j]->load();
    auto rev=irRevision[k].load();if(last[k]==edit&&lastPath[k]==path&&revision[k]==rev)continue;
@@ -89,11 +117,12 @@ void Processor::runIRWorker(){
 }
 void Processor::resetParameters(){for(auto* p:parameters){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}}
 void Processor::getStateInformation(juce::MemoryBlock& dest){
- auto root=state.copyState();{std::lock_guard<std::mutex> lock(irMutex);juce::ValueTree assets("IR_ASSETS");assets.setProperty("a",irPaths[0],nullptr);assets.setProperty("b",irPaths[1],nullptr);for(auto& path:irLibrary){juce::ValueTree item("FILE");item.setProperty("path",path,nullptr);assets.appendChild(item,nullptr);}root.appendChild(assets,nullptr);}root.setProperty("reduced",reduced.load(),nullptr);root.setProperty("lighter",lighter.load(),nullptr);juce::ValueTree maps("MIDI");auto snap=midi.snapshot();for(size_t i=0;i<count;++i)maps.setProperty(juce::Identifier(specs[i].id),juce::String::toHexString(juce::int64(snap[i])),nullptr);
+ auto root=state.copyState();{std::lock_guard<std::mutex> lock(irMutex);juce::ValueTree assets("IR_ASSETS");assets.setProperty("a",irPaths[0],nullptr);assets.setProperty("b",irPaths[1],nullptr);for(auto& path:irLibrary){juce::ValueTree item("FILE");item.setProperty("path",path,nullptr);assets.appendChild(item,nullptr);}juce::ValueTree fav("FAVOURITES");for(auto& key:favouriteKeys){juce::ValueTree item("FAV");item.setProperty("key",key,nullptr);fav.appendChild(item,nullptr);}root.appendChild(fav,nullptr);root.appendChild(assets,nullptr);root.setProperty("factoryProgram",factoryProgram.load(),nullptr);}root.setProperty("reduced",reduced.load(),nullptr);root.setProperty("lighter",lighter.load(),nullptr);juce::ValueTree maps("MIDI");auto snap=midi.snapshot();for(size_t i=0;i<count;++i)maps.setProperty(juce::Identifier(specs[i].id),juce::String::toHexString(juce::int64(snap[i])),nullptr);
  root.appendChild(maps,nullptr);if(savedPreset.isValid()){juce::ValueTree p("USER_PRESET");p.appendChild(savedPreset.createCopy(),nullptr);root.appendChild(p,nullptr);}if(auto xml=root.createXml())copyXmlToBinary(*xml,dest);
 }
+bool Processor::importPresetData(const juce::MemoryBlock& data){if(data.getSize()>16*1024*1024)return false;auto xml=getXmlFromBinary(data.getData(),int(data.getSize()));if(!xml||!xml->hasTagName("EVASION"))return false;setStateInformation(data.getData(),int(data.getSize()));return true;}
 void Processor::setStateInformation(const void* data,int size){
- if(auto xml=getXmlFromBinary(data,size)){auto root=juce::ValueTree::fromXml(*xml);if(!root.hasType("EVASION"))return;auto assets=root.getChildWithName("IR_ASSETS");{std::lock_guard<std::mutex> lock(irMutex);irPaths[0]=assets.getProperty("a",juce::String()).toString();irPaths[1]=assets.getProperty("b",juce::String()).toString();for(auto& rev:irRevision)rev.fetch_add(1);irLibrary.clear();for(int i=0;i<assets.getNumChildren();++i)irLibrary.addIfNotAlreadyThere(assets.getChild(i).getProperty("path").toString());}if(assets.isValid())root.removeChild(assets,nullptr);reduced.store(bool(root.getProperty("reduced",false)));lighter.store(bool(root.getProperty("lighter",false)));auto maps=root.getChildWithName("MIDI");evasion::MidiLearn<count>::Snapshot snap{};if(maps.isValid()){for(size_t i=0;i<count;++i)snap[i]=uint64_t(maps.getProperty(juce::Identifier(specs[i].id)).toString().getHexValue64());root.removeChild(maps,nullptr);}midi.restore(snap);auto user=root.getChildWithName("USER_PRESET");savedPreset=user.isValid()&&user.getNumChildren()>0?user.getChild(0).createCopy():juce::ValueTree{};if(user.isValid())root.removeChild(user,nullptr);root.removeProperty("reduced",nullptr);root.removeProperty("lighter",nullptr);state.replaceState(root);}
+ if(auto xml=getXmlFromBinary(data,size)){auto root=juce::ValueTree::fromXml(*xml);if(!root.hasType("EVASION"))return;factoryProgram.store(int(root.getProperty("factoryProgram",-1)));root.removeProperty("factoryProgram",nullptr);auto fav=root.getChildWithName("FAVOURITES");auto assets=root.getChildWithName("IR_ASSETS");{std::lock_guard<std::mutex> lock(irMutex);irPaths[0]=assets.getProperty("a",juce::String()).toString();irPaths[1]=assets.getProperty("b",juce::String()).toString();for(auto& rev:irRevision)rev.fetch_add(1);favouriteKeys.clear();for(int i=0;i<fav.getNumChildren();++i)favouriteKeys.addIfNotAlreadyThere(fav.getChild(i).getProperty("key").toString());irLibrary.clear();for(int i=0;i<assets.getNumChildren();++i)irLibrary.addIfNotAlreadyThere(assets.getChild(i).getProperty("path").toString());}if(fav.isValid())root.removeChild(fav,nullptr);if(assets.isValid())root.removeChild(assets,nullptr);reduced.store(bool(root.getProperty("reduced",false)));lighter.store(bool(root.getProperty("lighter",false)));auto maps=root.getChildWithName("MIDI");evasion::MidiLearn<count>::Snapshot snap{};if(maps.isValid()){for(size_t i=0;i<count;++i)snap[i]=uint64_t(maps.getProperty(juce::Identifier(specs[i].id)).toString().getHexValue64());root.removeChild(maps,nullptr);}midi.restore(snap);auto user=root.getChildWithName("USER_PRESET");savedPreset=user.isValid()&&user.getNumChildren()>0?user.getChild(0).createCopy():juce::ValueTree{};if(user.isValid())root.removeChild(user,nullptr);root.removeProperty("reduced",nullptr);root.removeProperty("lighter",nullptr);state.replaceState(root);}
 }
 juce::AudioProcessorEditor* Processor::createEditor(){return new Editor(*this);}
 }

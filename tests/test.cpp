@@ -1,6 +1,10 @@
 #include "Convolution.hpp"
 #include "MidiLearn.hpp"
 #include "IRTransform.hpp"
+#include "FactoryLibrary.hpp"
+#include <set>
+#include <string>
+#include <chrono>
 #include <cassert>
 #include <iostream>
 #include <random>
@@ -24,4 +28,13 @@ int main(){
     edit.normalize=true;auto norm=transformIR(impulse,48000,48000,edit);assert(std::abs(norm[3][0]-.99f)<1e-5f);
     edit=IREdit{};edit.fadeOut=0;auto converted=transformIR(impulse,48000,96000,edit);assert(converted[0].size()==8);
     std::cout<<"PASS: IR transform identity, reverse, size, trim, normalize, resample\n";
+    std::set<std::string> spaceNames,presetNames;std::set<std::array<float,10>> settings;std::array<int,10> categories{};
+    for(size_t i=0;i<spaceCount;++i){assert(spaceNames.insert(spaces[i].name).second);auto ir=factoryIR(i,8000);double energy=0;for(auto& p:ir)for(float v:p){assert(std::isfinite(v));energy+=double(v)*v;}assert(std::abs(energy-.85*.85)<1e-5);}
+    for(size_t i=0;i<presetCount;++i){const auto& p=presets[i];assert(presetNames.insert(p.name).second);assert(p.a>=0&&p.a<int(spaceCount)&&p.b>=0&&p.b<int(spaceCount));++categories[size_t(p.family)];assert(settings.insert({float(p.a),float(p.b),p.pre,p.mix,p.morph,p.damp,p.lowcut,p.width,p.duck,p.decay}).second);auto a=factoryIR(size_t(p.a),8000),b=factoryIR(size_t(p.b),8000);IREdit e;e.decay=p.decay;e.fadeOut=10;auto a2=transformIR(a,8000,8000,e),b2=transformIR(b,8000,8000,e);DualConvolver d;d.prepare(a2,b2,128,8000);double energy=0;for(int n=0;n<2048;++n){auto y=d.process(n==0?.25f:0,n==0?.25f:0,p.morph*.01f,p.mix*.01f);assert(std::isfinite(y[0])&&std::isfinite(y[1]));if(n>128)energy+=double(y[0])*y[0]+double(y[1])*y[1];}assert(energy>1e-12);std::cout<<"PASS preset "<<i+1<<" "<<p.name<<" wet-tail energy "<<energy<<"\n";}
+    const std::array<int,10> expected{15,10,10,10,10,10,10,10,10,5};assert(categories==expected);
+    auto longIR=factoryIR(45,48000);TrueStereoConvolver old,optimized;old.prepare(longIR,128,false);optimized.prepare(longIR,128,true);assert(optimized.spectralBytes()<old.spectralBytes());
+    std::vector<float> samples(8192);for(auto& x:samples)x=rnd(gen);
+    auto measure=[&](TrueStereoConvolver& engine,std::vector<std::array<float,2>>& out){auto start=std::chrono::steady_clock::now();for(float v:samples)out.push_back(engine.process(v,v*.5f));return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();};
+    std::vector<std::array<float,2>> before,after;before.reserve(samples.size());after.reserve(samples.size());auto m1=measure(old,before),m2=measure(optimized,after);float err=0;for(size_t i=0;i<before.size();++i)for(size_t c=0;c<2;++c)err=std::max(err,std::abs(before[i][c]-after[i][c]));assert(err<1e-4f);
+    std::cout<<"FFT benchmark full-spectrum ms="<<m1<<" half-spectrum ms="<<m2<<" full bytes="<<old.spectralBytes()<<" half bytes="<<optimized.spectralBytes()<<" max delta="<<err<<"\n";
 }

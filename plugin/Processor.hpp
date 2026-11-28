@@ -4,6 +4,7 @@
 #include "Convolution.hpp"
 #include "MidiLearn.hpp"
 #include "IRLoader.hpp"
+#include "FactoryLibrary.hpp"
 #include <array>
 #include <atomic>
 #include <vector>
@@ -88,6 +89,16 @@ class Processor final:public juce::AudioProcessor {
  evasion::IREdit editFor(int) const;
  IRSource sourceFor(int,const juce::String&,double) const;
  std::atomic<double> tail{4.5};
+ std::atomic<int> factoryProgram{-1};
+ juce::StringArray favouriteKeys;
+ struct Audition {std::vector<std::array<float,2>> samples;};
+ std::atomic<Audition*> auditionPending{nullptr},auditionRetired{nullptr};
+ std::unique_ptr<Audition> auditionActive;
+ size_t auditionPos=0;
+ std::atomic<int> auditionRequest{-1};
+ juce::String exportPath;
+ int exportEngine=-1;
+ void processLibraryJobs();
  void process(juce::AudioBuffer<float>&,juce::MidiBuffer&,bool);
  static juce::AudioProcessorValueTreeState::ParameterLayout layout();
 public:
@@ -99,6 +110,15 @@ public:
  Processor();
  ~Processor() override;
  void requestIR(int,const juce::String&);
+ bool importPresetData(const juce::MemoryBlock&);
+ void selectSpace(int,int);
+ void applyFactoryPreset(int);
+ int selectedFactory()const noexcept{return factoryProgram.load();}
+ bool isFavourite(const juce::String&)const;
+ void toggleFavourite(const juce::String&);
+ void requestAudition(int e){auditionRequest.store(e);}
+ void requestIRExport(int,const juce::String&);
+ void clearAudition();
  IRView irView(int) const;
  juce::StringArray library() const;
  juce::String irPath(int) const;

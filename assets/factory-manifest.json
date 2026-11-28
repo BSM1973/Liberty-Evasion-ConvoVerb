@@ -1,0 +1,1203 @@
+{
+  "provenance": "Original procedural IR, Liberty Music Software, deterministic generator v1; no measured or third-party IRs.",
+  "channelOrder": [
+    "LL",
+    "LR",
+    "RL",
+    "RR"
+  ],
+  "spaces": [
+    {
+      "id": 0,
+      "name": "Small Studio Room",
+      "category": "Rooms",
+      "durationSeconds": 0.32,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 1,
+      "name": "Medium Studio Room",
+      "category": "Rooms",
+      "durationSeconds": 0.52,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 2,
+      "name": "Large Studio Room",
+      "category": "Rooms",
+      "durationSeconds": 0.78,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 3,
+      "name": "Recording Booth",
+      "category": "Rooms",
+      "durationSeconds": 0.22,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 4,
+      "name": "Vocal Booth",
+      "category": "Rooms",
+      "durationSeconds": 0.19,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 5,
+      "name": "Control Room",
+      "category": "Rooms",
+      "durationSeconds": 0.38,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 6,
+      "name": "Wooden Room",
+      "category": "Rooms",
+      "durationSeconds": 0.62,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 7,
+      "name": "Concrete Room",
+      "category": "Rooms",
+      "durationSeconds": 0.85,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 8,
+      "name": "Living Room",
+      "category": "Rooms",
+      "durationSeconds": 0.48,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 9,
+      "name": "Bedroom",
+      "category": "Rooms",
+      "durationSeconds": 0.29,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 10,
+      "name": "Professional Recording Studio",
+      "category": "Studios",
+      "durationSeconds": 0.72,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 11,
+      "name": "Live Recording Room",
+      "category": "Studios",
+      "durationSeconds": 1.05,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 12,
+      "name": "Drum Recording Room",
+      "category": "Studios",
+      "durationSeconds": 0.64,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 13,
+      "name": "Piano Recording Studio",
+      "category": "Studios",
+      "durationSeconds": 0.95,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 14,
+      "name": "Vintage Studio",
+      "category": "Studios",
+      "durationSeconds": 0.82,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 15,
+      "name": "Modern Acoustic Studio",
+      "category": "Studios",
+      "durationSeconds": 0.55,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 16,
+      "name": "Small Concert Hall",
+      "category": "Halls",
+      "durationSeconds": 1.25,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 17,
+      "name": "Medium Concert Hall",
+      "category": "Halls",
+      "durationSeconds": 1.65,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 18,
+      "name": "Large Concert Hall",
+      "category": "Halls",
+      "durationSeconds": 2.35,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 19,
+      "name": "Symphonic Hall",
+      "category": "Halls",
+      "durationSeconds": 2.8,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 20,
+      "name": "Orchestral Hall",
+      "category": "Halls",
+      "durationSeconds": 2.55,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 21,
+      "name": "Opera House",
+      "category": "Halls",
+      "durationSeconds": 2.15,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 22,
+      "name": "Recital Hall",
+      "category": "Halls",
+      "durationSeconds": 1.45,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 23,
+      "name": "Grand Auditorium",
+      "category": "Halls",
+      "durationSeconds": 3.15,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 24,
+      "name": "Small Chamber",
+      "category": "Chambers",
+      "durationSeconds": 0.73,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 25,
+      "name": "Large Chamber",
+      "category": "Chambers",
+      "durationSeconds": 1.25,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 26,
+      "name": "Vintage Echo Chamber",
+      "category": "Chambers",
+      "durationSeconds": 1.55,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 27,
+      "name": "Stone Chamber",
+      "category": "Chambers",
+      "durationSeconds": 1.8,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 28,
+      "name": "Wooden Chamber",
+      "category": "Chambers",
+      "durationSeconds": 0.95,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 29,
+      "name": "Underground Chamber",
+      "category": "Chambers",
+      "durationSeconds": 2.15,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 30,
+      "name": "Small Chapel",
+      "category": "Churches & Cathedrals",
+      "durationSeconds": 1.8,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 31,
+      "name": "Gothic Cathedral",
+      "category": "Churches & Cathedrals",
+      "durationSeconds": 3.75,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 32,
+      "name": "Stone Church",
+      "category": "Churches & Cathedrals",
+      "durationSeconds": 2.5,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 33,
+      "name": "Ancient Monastery",
+      "category": "Churches & Cathedrals",
+      "durationSeconds": 2.9,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 34,
+      "name": "Basilica",
+      "category": "Churches & Cathedrals",
+      "durationSeconds": 3.4,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 35,
+      "name": "Sacred Hall",
+      "category": "Churches & Cathedrals",
+      "durationSeconds": 3.25,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 36,
+      "name": "Vintage Plate",
+      "category": "Plates",
+      "durationSeconds": 1.45,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 37,
+      "name": "Bright Plate",
+      "category": "Plates",
+      "durationSeconds": 1.25,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 38,
+      "name": "Dark Plate",
+      "category": "Plates",
+      "durationSeconds": 1.85,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 39,
+      "name": "Vocal Plate",
+      "category": "Plates",
+      "durationSeconds": 1.55,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 40,
+      "name": "Classic Studio Plate",
+      "category": "Plates",
+      "durationSeconds": 1.7,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 41,
+      "name": "Long Plate",
+      "category": "Plates",
+      "durationSeconds": 2.65,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 42,
+      "name": "Vintage Spring Tank",
+      "category": "Springs",
+      "durationSeconds": 0.95,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 43,
+      "name": "Guitar Amplifier Spring",
+      "category": "Springs",
+      "durationSeconds": 0.8,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 44,
+      "name": "Dual Spring",
+      "category": "Springs",
+      "durationSeconds": 1.3,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 45,
+      "name": "Dark Spring",
+      "category": "Springs",
+      "durationSeconds": 1.45,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 46,
+      "name": "Surf Spring",
+      "category": "Springs",
+      "durationSeconds": 1.15,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 47,
+      "name": "Infinite Space",
+      "category": "Ambient & Cinematic",
+      "durationSeconds": 3.8,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 48,
+      "name": "Dream Hall",
+      "category": "Ambient & Cinematic",
+      "durationSeconds": 3.1,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 49,
+      "name": "Cosmic Chamber",
+      "category": "Ambient & Cinematic",
+      "durationSeconds": 2.7,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 50,
+      "name": "Ethereal Atmosphere",
+      "category": "Ambient & Cinematic",
+      "durationSeconds": 3.35,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 51,
+      "name": "Frozen Cathedral",
+      "category": "Ambient & Cinematic",
+      "durationSeconds": 3.7,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 52,
+      "name": "Deep Space",
+      "category": "Ambient & Cinematic",
+      "durationSeconds": 3.6,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 53,
+      "name": "Cinematic Void",
+      "category": "Ambient & Cinematic",
+      "durationSeconds": 2.95,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 54,
+      "name": "Ambient Universe",
+      "category": "Ambient & Cinematic",
+      "durationSeconds": 3.85,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 55,
+      "name": "Tunnel",
+      "category": "Special Spaces",
+      "durationSeconds": 2.1,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 56,
+      "name": "Cave",
+      "category": "Special Spaces",
+      "durationSeconds": 2.85,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 57,
+      "name": "Warehouse",
+      "category": "Special Spaces",
+      "durationSeconds": 2.4,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 58,
+      "name": "Stairwell",
+      "category": "Special Spaces",
+      "durationSeconds": 1.25,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 59,
+      "name": "Parking Garage",
+      "category": "Special Spaces",
+      "durationSeconds": 1.8,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 60,
+      "name": "Industrial Factory",
+      "category": "Special Spaces",
+      "durationSeconds": 2.6,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 61,
+      "name": "Underground Bunker",
+      "category": "Special Spaces",
+      "durationSeconds": 1.55,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 62,
+      "name": "Metal Container",
+      "category": "Special Spaces",
+      "durationSeconds": 0.75,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 63,
+      "name": "Reverse Convolution",
+      "category": "Experimental",
+      "durationSeconds": 2.2,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 64,
+      "name": "Spectral Atmosphere",
+      "category": "Experimental",
+      "durationSeconds": 2.85,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 65,
+      "name": "Granular-Like Space",
+      "category": "Experimental",
+      "durationSeconds": 1.75,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 66,
+      "name": "Metallic Reflections",
+      "category": "Experimental",
+      "durationSeconds": 1.15,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 67,
+      "name": "Resonant Space",
+      "category": "Experimental",
+      "durationSeconds": 2.4,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 68,
+      "name": "Hybrid Reverb",
+      "category": "Experimental",
+      "durationSeconds": 2.7,
+      "source": "procedural-v1"
+    },
+    {
+      "id": 69,
+      "name": "Impossible Room",
+      "category": "Experimental",
+      "durationSeconds": 3.25,
+      "source": "procedural-v1"
+    }
+  ],
+  "presets": [
+    {
+      "id": 0,
+      "name": "Crystal Vocal Plate",
+      "category": "Vocal Reverbs",
+      "engineA": 39,
+      "engineB": 40
+    },
+    {
+      "id": 1,
+      "name": "Intimate Vocal Room",
+      "category": "Vocal Reverbs",
+      "engineA": 4,
+      "engineB": 6
+    },
+    {
+      "id": 2,
+      "name": "Velvet Vocal Chamber",
+      "category": "Vocal Reverbs",
+      "engineA": 26,
+      "engineB": 29
+    },
+    {
+      "id": 3,
+      "name": "Silky Vocal Halo",
+      "category": "Vocal Reverbs",
+      "engineA": 39,
+      "engineB": 40
+    },
+    {
+      "id": 4,
+      "name": "Airy Pop Plate",
+      "category": "Vocal Reverbs",
+      "engineA": 37,
+      "engineB": 39
+    },
+    {
+      "id": 5,
+      "name": "Warm Lead Booth",
+      "category": "Vocal Reverbs",
+      "engineA": 3,
+      "engineB": 6
+    },
+    {
+      "id": 6,
+      "name": "Vintage Vocal Echo",
+      "category": "Vocal Reverbs",
+      "engineA": 26,
+      "engineB": 27
+    },
+    {
+      "id": 7,
+      "name": "Bright Harmony Hall",
+      "category": "Vocal Reverbs",
+      "engineA": 17,
+      "engineB": 19
+    },
+    {
+      "id": 8,
+      "name": "Soft Whisper Room",
+      "category": "Vocal Reverbs",
+      "engineA": 9,
+      "engineB": 12
+    },
+    {
+      "id": 9,
+      "name": "Soulful Studio Plate",
+      "category": "Vocal Reverbs",
+      "engineA": 40,
+      "engineB": 41
+    },
+    {
+      "id": 10,
+      "name": "Wide Backing Vocals",
+      "category": "Vocal Reverbs",
+      "engineA": 16,
+      "engineB": 18
+    },
+    {
+      "id": 11,
+      "name": "Dark Vocal Sanctuary",
+      "category": "Vocal Reverbs",
+      "engineA": 31,
+      "engineB": 34
+    },
+    {
+      "id": 12,
+      "name": "Clear Speech Ambience",
+      "category": "Vocal Reverbs",
+      "engineA": 5,
+      "engineB": 6
+    },
+    {
+      "id": 13,
+      "name": "Dream Pop Voice",
+      "category": "Vocal Reverbs",
+      "engineA": 47,
+      "engineB": 49
+    },
+    {
+      "id": 14,
+      "name": "Close Vocal Polish",
+      "category": "Vocal Reverbs",
+      "engineA": 0,
+      "engineB": 3
+    },
+    {
+      "id": 15,
+      "name": "Vintage Drum Studio",
+      "category": "Drum Reverbs",
+      "engineA": 14,
+      "engineB": 15
+    },
+    {
+      "id": 16,
+      "name": "Epic Drum Hall",
+      "category": "Drum Reverbs",
+      "engineA": 18,
+      "engineB": 20
+    },
+    {
+      "id": 17,
+      "name": "Tight Snare Room",
+      "category": "Drum Reverbs",
+      "engineA": 12,
+      "engineB": 15
+    },
+    {
+      "id": 18,
+      "name": "Roomy Kick Ambience",
+      "category": "Drum Reverbs",
+      "engineA": 0,
+      "engineB": 1
+    },
+    {
+      "id": 19,
+      "name": "Crushed Chamber",
+      "category": "Drum Reverbs",
+      "engineA": 27,
+      "engineB": 29
+    },
+    {
+      "id": 20,
+      "name": "Bright Snare Plate",
+      "category": "Drum Reverbs",
+      "engineA": 37,
+      "engineB": 40
+    },
+    {
+      "id": 21,
+      "name": "Live Kit Space",
+      "category": "Drum Reverbs",
+      "engineA": 11,
+      "engineB": 12
+    },
+    {
+      "id": 22,
+      "name": "Garage Drums",
+      "category": "Drum Reverbs",
+      "engineA": 59,
+      "engineB": 61
+    },
+    {
+      "id": 23,
+      "name": "Gated Drum Room",
+      "category": "Drum Reverbs",
+      "engineA": 7,
+      "engineB": 10
+    },
+    {
+      "id": 24,
+      "name": "Cinematic Percussion",
+      "category": "Drum Reverbs",
+      "engineA": 19,
+      "engineB": 20
+    },
+    {
+      "id": 25,
+      "name": "Acoustic Guitar Space",
+      "category": "Guitar Reverbs",
+      "engineA": 6,
+      "engineB": 7
+    },
+    {
+      "id": 26,
+      "name": "Electric Guitar Spring",
+      "category": "Guitar Reverbs",
+      "engineA": 43,
+      "engineB": 46
+    },
+    {
+      "id": 27,
+      "name": "Surf Guitar Tank",
+      "category": "Guitar Reverbs",
+      "engineA": 46,
+      "engineB": 47
+    },
+    {
+      "id": 28,
+      "name": "Warm Fingerstyle Room",
+      "category": "Guitar Reverbs",
+      "engineA": 9,
+      "engineB": 10
+    },
+    {
+      "id": 29,
+      "name": "Wide Stereo Guitar",
+      "category": "Guitar Reverbs",
+      "engineA": 44,
+      "engineB": 47
+    },
+    {
+      "id": 30,
+      "name": "Vintage Guitar Plate",
+      "category": "Guitar Reverbs",
+      "engineA": 36,
+      "engineB": 37
+    },
+    {
+      "id": 31,
+      "name": "Dark Amp Spring",
+      "category": "Guitar Reverbs",
+      "engineA": 45,
+      "engineB": 47
+    },
+    {
+      "id": 32,
+      "name": "Indie Chamber",
+      "category": "Guitar Reverbs",
+      "engineA": 24,
+      "engineB": 26
+    },
+    {
+      "id": 33,
+      "name": "Ambient Guitar Cloud",
+      "category": "Guitar Reverbs",
+      "engineA": 48,
+      "engineB": 49
+    },
+    {
+      "id": 34,
+      "name": "Metal Guitar Room",
+      "category": "Guitar Reverbs",
+      "engineA": 7,
+      "engineB": 8
+    },
+    {
+      "id": 35,
+      "name": "Grand Piano Concert Hall",
+      "category": "Piano & Keys",
+      "engineA": 18,
+      "engineB": 19
+    },
+    {
+      "id": 36,
+      "name": "Intimate Upright",
+      "category": "Piano & Keys",
+      "engineA": 8,
+      "engineB": 10
+    },
+    {
+      "id": 37,
+      "name": "Velvet Rhodes Plate",
+      "category": "Piano & Keys",
+      "engineA": 38,
+      "engineB": 40
+    },
+    {
+      "id": 38,
+      "name": "Dream Keys",
+      "category": "Piano & Keys",
+      "engineA": 48,
+      "engineB": 51
+    },
+    {
+      "id": 39,
+      "name": "Classical Recital",
+      "category": "Piano & Keys",
+      "engineA": 22,
+      "engineB": 24
+    },
+    {
+      "id": 40,
+      "name": "Warm Piano Studio",
+      "category": "Piano & Keys",
+      "engineA": 13,
+      "engineB": 16
+    },
+    {
+      "id": 41,
+      "name": "Bright Electric Piano",
+      "category": "Piano & Keys",
+      "engineA": 40,
+      "engineB": 43
+    },
+    {
+      "id": 42,
+      "name": "Wide Synth Keys",
+      "category": "Piano & Keys",
+      "engineA": 50,
+      "engineB": 51
+    },
+    {
+      "id": 43,
+      "name": "Vintage Organ Room",
+      "category": "Piano & Keys",
+      "engineA": 6,
+      "engineB": 9
+    },
+    {
+      "id": 44,
+      "name": "Late Night Piano",
+      "category": "Piano & Keys",
+      "engineA": 25,
+      "engineB": 26
+    },
+    {
+      "id": 45,
+      "name": "Symphonic Majesty",
+      "category": "Orchestral & Cinematic",
+      "engineA": 19,
+      "engineB": 20
+    },
+    {
+      "id": 46,
+      "name": "Hollywood Scoring Stage",
+      "category": "Orchestral & Cinematic",
+      "engineA": 20,
+      "engineB": 22
+    },
+    {
+      "id": 47,
+      "name": "Grand Opera",
+      "category": "Orchestral & Cinematic",
+      "engineA": 21,
+      "engineB": 24
+    },
+    {
+      "id": 48,
+      "name": "Chamber Strings",
+      "category": "Orchestral & Cinematic",
+      "engineA": 24,
+      "engineB": 25
+    },
+    {
+      "id": 49,
+      "name": "Epic Brass Space",
+      "category": "Orchestral & Cinematic",
+      "engineA": 23,
+      "engineB": 25
+    },
+    {
+      "id": 50,
+      "name": "Sacred Choir",
+      "category": "Orchestral & Cinematic",
+      "engineA": 35,
+      "engineB": 38
+    },
+    {
+      "id": 51,
+      "name": "Film Score Depth",
+      "category": "Orchestral & Cinematic",
+      "engineA": 53,
+      "engineB": 54
+    },
+    {
+      "id": 52,
+      "name": "Cinematic Infinity",
+      "category": "Orchestral & Cinematic",
+      "engineA": 47,
+      "engineB": 49
+    },
+    {
+      "id": 53,
+      "name": "Orchestral Woodwinds",
+      "category": "Orchestral & Cinematic",
+      "engineA": 16,
+      "engineB": 19
+    },
+    {
+      "id": 54,
+      "name": "Wide Screen Orchestra",
+      "category": "Orchestral & Cinematic",
+      "engineA": 22,
+      "engineB": 23
+    },
+    {
+      "id": 55,
+      "name": "Modern Mix Room",
+      "category": "Rooms & Studios",
+      "engineA": 0,
+      "engineB": 1
+    },
+    {
+      "id": 56,
+      "name": "Dry Recording Booth",
+      "category": "Rooms & Studios",
+      "engineA": 3,
+      "engineB": 5
+    },
+    {
+      "id": 57,
+      "name": "Wooden Warmth",
+      "category": "Rooms & Studios",
+      "engineA": 6,
+      "engineB": 9
+    },
+    {
+      "id": 58,
+      "name": "Concrete Reflections",
+      "category": "Rooms & Studios",
+      "engineA": 7,
+      "engineB": 8
+    },
+    {
+      "id": 59,
+      "name": "Natural Living Room",
+      "category": "Rooms & Studios",
+      "engineA": 8,
+      "engineB": 10
+    },
+    {
+      "id": 60,
+      "name": "Bedroom Ambience",
+      "category": "Rooms & Studios",
+      "engineA": 9,
+      "engineB": 12
+    },
+    {
+      "id": 61,
+      "name": "Studio Control",
+      "category": "Rooms & Studios",
+      "engineA": 5,
+      "engineB": 6
+    },
+    {
+      "id": 62,
+      "name": "Live Session Room",
+      "category": "Rooms & Studios",
+      "engineA": 11,
+      "engineB": 13
+    },
+    {
+      "id": 63,
+      "name": "Vintage Studio Air",
+      "category": "Rooms & Studios",
+      "engineA": 14,
+      "engineB": 17
+    },
+    {
+      "id": 64,
+      "name": "Modern Tracking Space",
+      "category": "Rooms & Studios",
+      "engineA": 15,
+      "engineB": 16
+    },
+    {
+      "id": 65,
+      "name": "Small Recital Space",
+      "category": "Concert Halls",
+      "engineA": 16,
+      "engineB": 17
+    },
+    {
+      "id": 66,
+      "name": "Medium Concert Stage",
+      "category": "Concert Halls",
+      "engineA": 17,
+      "engineB": 19
+    },
+    {
+      "id": 67,
+      "name": "Grand Concert Space",
+      "category": "Concert Halls",
+      "engineA": 18,
+      "engineB": 21
+    },
+    {
+      "id": 68,
+      "name": "Symphony Depth",
+      "category": "Concert Halls",
+      "engineA": 19,
+      "engineB": 20
+    },
+    {
+      "id": 69,
+      "name": "Orchestral Balcony",
+      "category": "Concert Halls",
+      "engineA": 20,
+      "engineB": 22
+    },
+    {
+      "id": 70,
+      "name": "Opera Reflections",
+      "category": "Concert Halls",
+      "engineA": 21,
+      "engineB": 24
+    },
+    {
+      "id": 71,
+      "name": "Recital Clarity",
+      "category": "Concert Halls",
+      "engineA": 22,
+      "engineB": 23
+    },
+    {
+      "id": 72,
+      "name": "Grand Auditorium Air",
+      "category": "Concert Halls",
+      "engineA": 23,
+      "engineB": 25
+    },
+    {
+      "id": 73,
+      "name": "Wide Hall Panorama",
+      "category": "Concert Halls",
+      "engineA": 18,
+      "engineB": 21
+    },
+    {
+      "id": 74,
+      "name": "Dark Concert Tail",
+      "category": "Concert Halls",
+      "engineA": 20,
+      "engineB": 21
+    },
+    {
+      "id": 75,
+      "name": "Retro Studio Plate",
+      "category": "Plates & Springs",
+      "engineA": 36,
+      "engineB": 37
+    },
+    {
+      "id": 76,
+      "name": "Bright Metal Plate",
+      "category": "Plates & Springs",
+      "engineA": 37,
+      "engineB": 39
+    },
+    {
+      "id": 77,
+      "name": "Dark Velvet Plate",
+      "category": "Plates & Springs",
+      "engineA": 38,
+      "engineB": 41
+    },
+    {
+      "id": 78,
+      "name": "Warm Analog Chamber",
+      "category": "Plates & Springs",
+      "engineA": 26,
+      "engineB": 27
+    },
+    {
+      "id": 79,
+      "name": "Long Vintage Plate",
+      "category": "Plates & Springs",
+      "engineA": 41,
+      "engineB": 43
+    },
+    {
+      "id": 80,
+      "name": "Classic Spring Tank",
+      "category": "Plates & Springs",
+      "engineA": 42,
+      "engineB": 45
+    },
+    {
+      "id": 81,
+      "name": "Amplifier Spring",
+      "category": "Plates & Springs",
+      "engineA": 43,
+      "engineB": 44
+    },
+    {
+      "id": 82,
+      "name": "Dual Spring Motion",
+      "category": "Plates & Springs",
+      "engineA": 44,
+      "engineB": 46
+    },
+    {
+      "id": 83,
+      "name": "Dark Spring Echo",
+      "category": "Plates & Springs",
+      "engineA": 45,
+      "engineB": 48
+    },
+    {
+      "id": 84,
+      "name": "Surf Plate Blend",
+      "category": "Plates & Springs",
+      "engineA": 46,
+      "engineB": 47
+    },
+    {
+      "id": 85,
+      "name": "Infinite Cathedral",
+      "category": "Ambient & Experimental",
+      "engineA": 31,
+      "engineB": 33
+    },
+    {
+      "id": 86,
+      "name": "Celestial Dreamscape",
+      "category": "Ambient & Experimental",
+      "engineA": 48,
+      "engineB": 51
+    },
+    {
+      "id": 87,
+      "name": "Deep Space Atmosphere",
+      "category": "Ambient & Experimental",
+      "engineA": 52,
+      "engineB": 53
+    },
+    {
+      "id": 88,
+      "name": "Ethereal Atmosphere Texture",
+      "category": "Ambient & Experimental",
+      "engineA": 50,
+      "engineB": 52
+    },
+    {
+      "id": 89,
+      "name": "Dark Underground Tunnel",
+      "category": "Ambient & Experimental",
+      "engineA": 55,
+      "engineB": 58
+    },
+    {
+      "id": 90,
+      "name": "Reverse Horizon",
+      "category": "Ambient & Experimental",
+      "engineA": 63,
+      "engineB": 64
+    },
+    {
+      "id": 91,
+      "name": "Spectral Mist",
+      "category": "Ambient & Experimental",
+      "engineA": 64,
+      "engineB": 66
+    },
+    {
+      "id": 92,
+      "name": "Granular Reflections",
+      "category": "Ambient & Experimental",
+      "engineA": 65,
+      "engineB": 68
+    },
+    {
+      "id": 93,
+      "name": "Metallic Orbit",
+      "category": "Ambient & Experimental",
+      "engineA": 66,
+      "engineB": 67
+    },
+    {
+      "id": 94,
+      "name": "Impossible Universe",
+      "category": "Ambient & Experimental",
+      "engineA": 69,
+      "engineB": 0
+    },
+    {
+      "id": 95,
+      "name": "Mastering Ambience",
+      "category": "Mixing & Mastering",
+      "engineA": 0,
+      "engineB": 1
+    },
+    {
+      "id": 96,
+      "name": "Transparent Mix Depth",
+      "category": "Mixing & Mastering",
+      "engineA": 5,
+      "engineB": 7
+    },
+    {
+      "id": 97,
+      "name": "Stereo Glue Room",
+      "category": "Mixing & Mastering",
+      "engineA": 15,
+      "engineB": 18
+    },
+    {
+      "id": 98,
+      "name": "Subtle Studio Air",
+      "category": "Mixing & Mastering",
+      "engineA": 10,
+      "engineB": 11
+    },
+    {
+      "id": 99,
+      "name": "Final Mix Polish",
+      "category": "Mixing & Mastering",
+      "engineA": 6,
+      "engineB": 8
+    }
+  ]
+}
