@@ -6,6 +6,7 @@
 #include "IRLoader.hpp"
 #include "FactoryLibrary.hpp"
 #include "AdvancedDSP.hpp"
+#include "CreativeDSP.hpp"
 #include "Analyzer.hpp"
 #include <array>
 #include <atomic>
@@ -63,7 +64,31 @@ inline constexpr Spec specs[]={
  {"b_dampHz","B Damping shelf frequency",500,18000,5000,1,"Hz"},
  {"b_dampGain","B Damping shelf gain",-24,0,0,0.1f,"dB"},
  {"b_solo","B Solo",0,1,0,1,""},
- {"b_polarity","B Invert polarity",0,1,0,1,""}
+ {"b_polarity","B Invert polarity",0,1,0,1,""},
+ {"freeze","Freeze",0,1,0,1,""},
+ {"hybrid","Hybrid algorithmic mix",0,100,0,0.1f,"%"},
+ {"algoDecay","Algorithmic decay",0.2f,20,3,0.01f,"s"},
+ {"algoDamp","Algorithmic damping",500,18000,6500,1,"Hz"},
+ {"shimmer","Shimmer amount",0,100,0,0.1f,"%"},
+ {"shimmerPitch","Shimmer interval",-24,24,12,1,"st"},
+ {"shimmerFeedback","Shimmer feedback",0,65,25,0.1f,"%"},
+ {"modDepth","Modulation depth",0,25,0,0.01f,"ms"},
+ {"modRate","Modulation rate",0.02f,12,0.35f,0.01f,"Hz"},
+ {"modPhase","Stereo phase",0,360,90,1,"deg"},
+ {"modShape","Modulation waveform",0,3,0,1,""},
+ {"modSync","Modulation tempo sync",0,1,0,1,""},
+ {"modDivision","Modulation division",0,17,6,1,""},
+ {"a_sync","A Pre-delay sync",0,1,0,1,""},
+ {"a_division","A Pre-delay division",0,17,12,1,""},
+ {"b_sync","B Pre-delay sync",0,1,0,1,""},
+ {"b_division","B Pre-delay division",0,17,12,1,""},
+ {"reverseMix","Reverse reverb mix",0,100,0,0.1f,"%"},
+ {"reverseWindow","Reverse window",40,1000,300,1,"ms"},
+ {"reverseCurve","Reverse grain curve",0.25f,4,1,0.01f,""},
+ {"dynamicAmount","Dynamic reverb amount",-100,100,0,0.1f,"%"},
+ {"dynamicThreshold","Dynamic threshold",-60,0,-24,0.1f,"dB"},
+ {"dynamicAttack","Envelope attack",1,500,20,1,"ms"},
+ {"dynamicRelease","Envelope release",10,3000,250,1,"ms"}
 };
 inline constexpr size_t count=sizeof(specs)/sizeof(specs[0]);
 inline int indexOf(const juce::String& id){for(size_t i=0;i<count;++i)if(id==specs[i].id)return int(i);return -1;}
@@ -108,6 +133,7 @@ class Processor final:public juce::AudioProcessor {
  int routeMode=0,requestedRoute=0;
  float routeGain=1;
  Analyzer analyzer;
+ evasion::CreativeSpace creative;
  size_t cursor=0;
  double rate=48000;
  float smooth=.001f, envelope=0, gateGain=1;
@@ -145,6 +171,8 @@ public:
  evasion::MidiLearn<count> midi;
  std::atomic<float> outputL{0},outputR{0};
  std::atomic<bool> externalAvailable{false};
+ std::atomic<double> hostBpm{120};
+ std::atomic<bool> tempoAvailable{false};
  AnalysisView analysisView()const{return analyzer.snapshot();}
  std::atomic<bool> reduced{false},lighter{false};
  juce::ValueTree savedPreset;
@@ -167,7 +195,7 @@ public:
  bool acceptsMidi()const override{return true;}
  bool producesMidi()const override{return false;}
  bool isMidiEffect()const override{return false;}
- double getTailLengthSeconds()const override{return tail.load();}
+ double getTailLengthSeconds()const override{return values[73]->load()>.5f?3600.0:std::max(tail.load(),(values[74]->load()>0||values[77]->load()>0)?double(values[75]->load())+10.0:9.1);}
  int getNumPrograms()override{return 1;}
  int getCurrentProgram()override{return 0;}
  void setCurrentProgram(int)override{}

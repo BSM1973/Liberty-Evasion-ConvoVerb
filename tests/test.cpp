@@ -3,6 +3,7 @@
 #include "IRTransform.hpp"
 #include "FactoryLibrary.hpp"
 #include "AdvancedDSP.hpp"
+#include "CreativeDSP.hpp"
 #include <set>
 #include <string>
 #include <chrono>
@@ -47,4 +48,15 @@ int main(){
     Gate gate;gate.run(1,.5f,5,1,1);for(int n=0;n<4;++n)assert(gate.run(0,.5f,5,1,1)==1);assert(gate.run(0,.5f,5,1,1)==0);
     PhaseBlend phase;for(int n=0;n<1000;++n){auto y=phase.run({1,1},{-1,-1},.5f,1,.01f);assert(std::isfinite(y[0]));}
     std::cout<<"PASS: split reconstruction, EQ unity and boost, gate hold, bounded phase correction\n";
+    assert(std::abs(noteSeconds(120,6)-.5)<1e-12);assert(std::abs(noteSeconds(120,7)-.75)<1e-12);assert(std::abs(noteSeconds(120,8)-1./3)<1e-12);
+    CreativeSpace creative;CreativeSettings neutral;creative.prepare(48000);creative.configure(neutral);
+    for(int i=0;i<24000;++i){Stereo x{rnd(gen),rnd(gen)};auto y=creative.run(x,{0,0},.1f,neutral);assert(x==y);}
+    PitchHeads up,down;up.prepare(48000);down.prepare(48000);int upCross=0,downCross=0;float pu=0,pd=0;
+    for(int i=0;i<96000;++i){float x=std::sin(2*creativePi*500*i/48000);auto u=up.run({x,x},2,true),d=down.run({x,x},.5,true);if(i>=48000){if(pu<=0&&u[0]>0)++upCross;if(pd<=0&&d[0]>0)++downCross;}pu=u[0];pd=d[0];}
+    assert(upCross>900&&upCross<1100);assert(downCross>200&&downCross<300);
+    FDN fdn;fdn.prepare(48000);fdn.configure(5);double frozenEnergy=0;
+    for(int i=0;i<240000;++i){Stereo x{i<24000?.12f*rnd(gen):0,i<24000?.12f*rnd(gen):0};auto y=fdn.run(x,i>=24000?1.f:0.f,.6f,.002f);assert(std::isfinite(y[0])&&std::isfinite(y[1]));if(i>192000)frozenEnergy+=y[0]*y[0]+y[1]*y[1];}assert(frozenEnergy>1e-10);
+    CreativeSettings all;all.hybrid=.6f;all.shimmer=.6f;all.modDepth=8;all.reverse=.5f;all.dynamic=.5f;creative.prepare(48000);creative.configure(all);double creativeEnergy=0;
+    for(int i=0;i<96000;++i){Stereo x{i==0?.5f:0,i==0?.25f:0};auto y=creative.run(x,x,.3f,all);assert(std::isfinite(y[0])&&std::isfinite(y[1]));creativeEnergy+=y[0]*y[0]+y[1]*y[1];}assert(creativeEnergy>1e-10);
+    std::cout<<"PASS: creative neutral equality, tempo divisions, pitch octave up/down, freeze energy, combined creative smoke test\n";
 }
