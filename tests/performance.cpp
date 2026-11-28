@@ -46,6 +46,8 @@ int main(int argc,char** argv){
  }
  // Repeated render with identical initial state and sample stream.
  NonUniformConvolver one,two;one.prepare(dense);two.prepare(dense);for(auto x:signal)assert(one.process(x[0],x[1])==two.process(x[0],x[1]));
+ // Validate all 70 original procedural spaces at production sample rate.
+ for(size_t i=0;i<spaceCount;++i){auto ir=factoryIR(i,48000);double energy=0;size_t taps=0;for(const auto& p:ir)for(float x:p){assert(std::isfinite(x));energy+=double(x)*x;if(x!=0)++taps;}assert(std::abs(energy-.85*.85)<1e-5&&taps>0);std::cout<<"PASS 48k space "<<i+1<<" "<<spaces[i].name<<" samples="<<ir[0].size()<<" energy="<<energy<<" nonzero="<<taps<<"\n";}
  // Render every factory preset at 48 kHz through the optimized dual core.
  for(size_t i=0;i<presetCount;++i){const auto& p=presets[i];auto srcA=factoryIR(size_t(p.a),48000),srcB=factoryIR(size_t(p.b),48000);IREdit ea,eb;ea.decay=p.decay;eb.decay=p.decay*.92f;auto a=transformIR(srcA,48000,48000,ea),b=transformIR(srcB,48000,48000,eb);NonUniformConvolver aConv,bConv;aConv.prepare(a);bConv.prepare(b,128,true,32);double energy=0;float peak=0;
   for(int n=0;n<48000;++n){float x=n==0?.25f:0;auto aa=aConv.process(x,x),bb=bConv.process(x,x);for(int ch=0;ch<2;++ch){float y=(aa[ch]*(1-p.morph*.01f)+bb[ch]*p.morph*.01f)*p.mix*.01f;assert(std::isfinite(y));energy+=y*y;peak=std::max(peak,std::abs(y));}}

@@ -1,9 +1,20 @@
-# ÉVASION CONVOVERB — v0.8 PROFESSIONAL PERFORMANCE
-Liberty Music Software — Beyond Space. Beyond Reality.
+# ÉVASION CONVOVERB — v0.9 PRE-COMMERCIAL QUALITY CONTROL
 
-v0.7 native CI passed (46142355123). v0.8 native CI pending.
-No UI design, parameter IDs, factory library or preset changes; native editor has a screenshot-only QA hook. 97 parameters, 70 factory spaces and 100 presets retained.
+# ÉVASION CONVOVERB — contrôle précommercial v0.9
+## Evidence v0.8
+Source: commit 002d7393cbf0476649177661e6629a21140c731e; GitHub Actions run 46142890653, both jobs passed.
+| Metric, 48 kHz / 128 samples / one second | macOS ARM64 | Windows x64 |
+|---|---:|---:|
+| Scalar uniform ms | 184.529 | 133.863 |
+| Nonuniform SIMD ms | 30.510 (NEON) | 26.8427 (AVX2) |
+| Worst callback before / after ms | 1.62392 / 1.9315 | 0.7175 / 1.3618 |
+| Spectral bytes before / after | 3302400 / 3310752 | 3302400 / 3310752 |
+| Max numerical delta | 3.12179e-06 | 3.12179e-06 |
+Both platforms: 100 optimized core renders, 42 rate/buffer combinations, 60 seconds processed stress, MIDI Learn/state/automation smoke tests, 18 native screenshots generated. Worst callback increased, not a global DAW CPU measurement; full real-time headroom not certified.
+## Visual review
+Downloaded macOS artifact 15262123876; compared all 18 native captures (895, 1119, 2048 px widths) to six supplied original reference images. Layout recognizably similar but not pixel-identical. In captured initialization state the waveform was blank and status Preparing response; some control glyphs looked corrupted; routing displayed numeric value. v0.9 initializes waveform data before QA and editor display, replaces vulnerable icon glyphs with plain controls and restores named value conversions after parameter attachment. Windows capture review and new captures remain pending. No major design changes. No unconditional zero-overlap or exact fidelity claim.
+## v0.9 gates
+Retain source catalog, parameters and DSP; check UTF-8, new full-chain 100 preset render, 70 factory IR integrity at 48 kHz, prior tests, new 18 screenshots, AU validation, VST3 bundle/architecture, Release Center installer signing and verification.
+Manual listening, real DAW VST3 scan, automation during offline IR edits, new screenshots, install/uninstall on customer systems, and final commercial acceptance remain pending. Windows installer unsigned Authenticode. No storefront publishing.
 
-Nonuniform convolution uses 128 samples for the first 1024 IR samples, 1024 for the next 7168, and 4096 thereafter; stage compensation preserves the 128-sample convolution latency and fixed 256-sample host latency. Long stages and the two engines are staggered. Empty IR spectral partitions do not allocate coefficient storage. Runtime-selected NEON (ARM64), SSE2 (x64 baseline) or AVX2 (separately compiled x64 object with CPU/OS check) spectral complex MAC; scalar reference retained. FFT transforms still scalar. Only one engine adopts a pending IR at a time; crossfade and deferred release retained. Creative configuration cached when unchanged (FDN gain/pitch/envelope coefficients); stereo pitch/reverse taps share interpolation indices and default reverse curve skips pow. No intentional algorithmic changes. No guaranteed speedup or measured peak reduction until benchmarks.
-
-Tests: original DSP and 100 preset short impulse tests; direct scalar/SIMD MAC comparison, dense long IR uniform vs nonuniform numerical check, before/after timing and spectral allocation count (not total memory), worst simulated 128-sample processing chunk, six sample rates × seven buffer sizes in DSP and native processor, repeat render with fixed inputs, 60 seconds processed dual convolution + creative stress, native MIDI Learn, automation parameter and state restore checks, offline flag smoke test, 100 optimized dual-core 48 kHz one-second impulse renders (not complete plugin chain), 18 native PNG captures (six pages × 895/1119/2048 pixel widths). Offline IR automation determinism, real DAW plugin scanning, host timing, full listening tests, native screenshot inspection and GUI fidelity still unverified. No guarantee of zero overlap or zero sonic regression until actual validation. AVX2 availability depends on CI hardware and architecture detection. No architecture-wide AVX2 compile flags. Builds unsigned development AU/VST3, not commercial installers.
+Manuals: [FR](docs/MANUEL-FR.md), [EN](docs/MANUAL-EN.md).

@@ -64,7 +64,7 @@ class Editor::Surface final:public juce::Component,public juce::FileDragAndDropT
   int total=modal==1?int(evasion::presetCount):int(evasion::spaceCount);
   for(int i=0;i<total;++i){if(category.getSelectedId()>1&&entryCategory(i)!=cat)continue;if(query.isNotEmpty()&&!entryName(i).containsIgnoreCase(query)&&!entryCategory(i).containsIgnoreCase(query))continue;if(onlyFav.getToggleState()&&!p.isFavourite(entryKey(i)))continue;filtered.push_back(i);}
   page=juce::jlimit(0,std::max(0,(int(filtered.size())-1)/8),page);
-  for(int i=0;i<8;++i){int pos=page*8+i;auto* b=rows[size_t(i)];if(!b)continue;bool valid=pos<int(filtered.size());b->setEnabled(valid);b->setVisible(valid);if(valid){int id=filtered[size_t(pos)];b->setButtonText((p.isFavourite(entryKey(id))?"★  ":"    ")+entryName(id)+"   /   "+entryCategory(id));b->setToggleState(id==selected,juce::dontSendNotification);}}
+  for(int i=0;i<8;++i){int pos=page*8+i;auto* b=rows[size_t(i)];if(!b)continue;bool valid=pos<int(filtered.size());b->setEnabled(valid);b->setVisible(valid);if(valid){int id=filtered[size_t(pos)];b->setButtonText((p.isFavourite(entryKey(id))?"[F]  ":"    ")+entryName(id)+"   /   "+entryCategory(id));b->setToggleState(id==selected,juce::dontSendNotification);}}
   if(pageLabel)pageLabel->setButtonText(juce::String(int(filtered.size()))+" results  |  "+juce::String(page+1)+"/"+juce::String(std::max(1,(int(filtered.size())+7)/8)));
   if(favoriteButton){favoriteButton->setEnabled(selected>=0);favoriteButton->setButtonText(selected>=0&&p.isFavourite(entryKey(selected))?"Remove favorite":"Add favorite");}
   repaint();
@@ -103,7 +103,7 @@ class Editor::Surface final:public juce::Component,public juce::FileDragAndDropT
   }
   s->setTextValueSuffix(sp.unit[0]?juce::String(" ")+sp.unit:juce::String());s->setDoubleClickReturnValue(true,sp.def);
   s->setBounds(r.withTrimmedTop(24).reduced(5,0));s->setTooltip(juce::String(sp.name)+" | Right-click for MIDI Learn");
-  captions.emplace_back(r.removeFromTop(22),alias.isNotEmpty()?alias:juce::String(sp.name));addAndMakeVisible(*s);sliderLinks.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.state,sp.id,*s));sliders.push_back(std::move(s));
+  captions.emplace_back(r.removeFromTop(22),alias.isNotEmpty()?alias:juce::String(sp.name));addAndMakeVisible(*s);auto toText=s->textFromValueFunction;auto fromText=s->valueFromTextFunction;sliderLinks.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.state,sp.id,*s));if(i==45||i==83||i==85||i==87||i==89){s->textFromValueFunction=std::move(toText);s->valueFromTextFunction=std::move(fromText);s->updateText();}sliders.push_back(std::move(s));
  }
  void toggle(int i,juce::Rectangle<int> r,const juce::String& text){auto b=std::make_unique<LearnControl<juce::ToggleButton>>(p,size_t(i));b->setButtonText(text);b->setBounds(r);addAndMakeVisible(*b);switchLinks.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(p.state,specs[i].id,*b));switches.push_back(std::move(b));}
  void setEngine(int e){engine=e;rebuild();updateSpaces();}
@@ -126,11 +126,11 @@ class Editor::Surface final:public juce::Component,public juce::FileDragAndDropT
   repaint();
  }
  void changeCompare(int to){if(to==compare)return;compareStates[compare]=p.state.copyState();if(compareStates[to].isValid())p.state.replaceState(compareStates[to].createCopy());else compareStates[to]=p.state.copyState();compare=to;repaint();}
- void updatePresetName(const juce::String& name){presetName=name;if(presetButton)presetButton->setButtonText(name+"   ▾");}
+ void updatePresetName(const juce::String& name){presetName=name;if(presetButton)presetButton->setButtonText(name+"   v");}
  void closeModal(){search.setVisible(false);category.setVisible(false);onlyFav.setVisible(false);rows.fill(nullptr);pageLabel=nullptr;favoriteButton=nullptr;modalButtons.clear();modal=0;spaceSearch.setVisible(true);spaceCategory.setVisible(true);for(auto& b:nav)b->setVisible(true);updateSpaces();for(auto& s:sliders)s->setVisible(true);for(auto& b:switches)b->setVisible(true);for(auto* b:creativeNav)if(b)b->setVisible(tab==4);if(eqGraphButton)eqGraphButton->setVisible(tab==1);repaint();}
  void openModal(int m){
   if(modal)closeModal();modal=m;spaceSearch.setVisible(false);spaceCategory.setVisible(false);for(auto& b:nav)b->setVisible(false);for(auto& s:sliders)s->setVisible(false);for(auto& b:switches)b->setVisible(false);
-  addButton(modalButtons,"×",{1093,203,44,40},[this]{juce::Component::SafePointer<Surface> safe(this);juce::MessageManager::callAsync([safe]{if(safe)safe->closeModal();});});
+  addButton(modalButtons,"x",{1093,203,44,40},[this]{juce::Component::SafePointer<Surface> safe(this);juce::MessageManager::callAsync([safe]{if(safe)safe->closeModal();});});
   if(m==1||m==3){
    selected=m==1?p.selectedFactory():-1;page=0;fileStatus.clear();category.clear(juce::dontSendNotification);category.addItem("All categories",1);juce::StringArray cats;int total=m==1?int(evasion::presetCount):int(evasion::spaceCount);for(int i=0;i<total;++i)cats.addIfNotAlreadyThere(entryCategory(i));for(int i=0;i<cats.size();++i)category.addItem(cats[i],i+2);category.setSelectedId(1,juce::dontSendNotification);search.setText({},false);onlyFav.setToggleState(false,juce::dontSendNotification);search.setVisible(true);category.setVisible(true);onlyFav.setVisible(true);
    for(int i=0;i<8;++i){rows[size_t(i)]=addButton(modalButtons,"",{355,351+i*39,778,35},[this,i]{int pos=page*8+i;if(pos<int(filtered.size()))loadEntry(filtered[size_t(pos)]);});}
@@ -154,23 +154,23 @@ class Editor::Surface final:public juce::Component,public juce::FileDragAndDropT
   for(size_t i=0;i<ir.size();++i)if(ir[i]!=0){float x=r.getX()+r.getWidth()*float(i)/float(ir.size()-1),y=r.getCentreY()-ir[i]/maxV*r.getHeight()*.46f;g.drawLine(x,float(r.getCentreY()),x,y,1.5f);}
  }
 public:
- void selectQualityView(int view){if(modal)closeModal();if(view<4)setTab(view);else openModal(view==4?1:2);}
+ void selectQualityView(int view){preview[0]=p.irView(0);preview[1]=p.irView(1);if(modal)closeModal();if(view<4)setTab(view);else openModal(view==4?1:2);}
  bool isInterestedInFileDrag(const juce::StringArray& files)override{if(files.isEmpty()||modal)return false;auto ext=juce::File(files[0]).getFileExtension().toLowerCase();return ext==".wav"||ext==".aif"||ext==".aiff";}
  void filesDropped(const juce::StringArray& files,int,int)override{if(isInterestedInFileDrag(files))p.requestIR(engine,files[0]);}
  void mouseDown(const juce::MouseEvent& e)override{if(modal==5&&juce::Rectangle<int>(385,330,712,360).contains(e.getPosition())){int base=51+engine*11;float hz=float(20*std::pow(1000.,(e.x-385)/712.));int offsets[]={0,2,5,7};int k=0;double nearest=100;for(int i:offsets){double distance=std::abs(std::log(hz/std::max(20.f,p.value(specs[base+i].id))));if(distance<nearest){nearest=distance;k=i;}}eqFreq=p.state.getParameter(specs[base+k].id);eqGain=p.state.getParameter(specs[base+k+1].id);if(eqFreq)eqFreq->beginChangeGesture();if(eqGain)eqGain->beginChangeGesture();mouseDrag(e);return;}if(showEdited||modal||!juce::Rectangle<int>(366,475,704,62).contains(e.getPosition()))return;auto prefix=engine==0?"a_":"b_";float x=(e.x-366)*100.f/704.f;dragMarker=std::abs(x-p.value(juce::String(prefix)+"start"))<=std::abs(x-p.value(juce::String(prefix)+"end"))?0:1;markerParameter=p.state.getParameter(juce::String(prefix)+(dragMarker==0?"start":"end"));if(markerParameter){markerParameter->beginChangeGesture();updateMarker(e.x);}}
  void mouseDrag(const juce::MouseEvent& e)override{if(eqFreq&&eqGain){float hz=float(20*std::pow(1000.,juce::jlimit(0.,1.,(e.x-385)/712.)));float gain=juce::jlimit(-18.f,18.f,18.f-(e.y-330)*.1f);eqFreq->setValueNotifyingHost(juce::jlimit(0.f,1.f,eqFreq->convertTo0to1(hz)));eqGain->setValueNotifyingHost(juce::jlimit(0.f,1.f,eqGain->convertTo0to1(gain)));repaint();return;}updateMarker(e.x);}
  void mouseUp(const juce::MouseEvent&)override{if(eqFreq)eqFreq->endChangeGesture();if(eqGain)eqGain->endChangeGesture();eqFreq=eqGain=nullptr;if(markerParameter)markerParameter->endChangeGesture();markerParameter=nullptr;dragMarker=-1;}
  explicit Surface(Processor& processor):p(processor){
-  setLookAndFeel(&skin);setSize(1492,991);
+  setLookAndFeel(&skin);setSize(1492,991);preview[0]=p.irView(0);preview[1]=p.irView(1);
   search.setBounds(355,290,308,42);search.setTextToShowWhenEmpty("Search names or categories",muted);search.setColour(juce::TextEditor::backgroundColourId,bg);search.setColour(juce::TextEditor::textColourId,white);search.onTextChange=[this]{refreshLibrary(true);};addChildComponent(search);
   category.setBounds(674,290,260,42);category.setColour(juce::ComboBox::backgroundColourId,bg);category.setColour(juce::ComboBox::textColourId,white);category.onChange=[this]{refreshLibrary(true);};addChildComponent(category);
   onlyFav.setBounds(944,290,184,42);onlyFav.onClick=[this]{refreshLibrary(true);};addChildComponent(onlyFav);
-  presetButton=addButton(nav,"Custom settings   ▾",{445,44,584,41},[this]{openModal(1);});
-  addButton(nav,"‹",{1035,44,33,41},[this]{presetStep(-1);});
-  addButton(nav,"›",{1075,44,33,41},[this]{presetStep(1);});
+  presetButton=addButton(nav,"Custom settings   v",{445,44,584,41},[this]{openModal(1);});
+  addButton(nav,"<",{1035,44,33,41},[this]{presetStep(-1);});
+  addButton(nav,">",{1075,44,33,41},[this]{presetStep(1);});
   addButton(nav,"SAVE",{1115,44,65,41},[this]{presetFile(true);});
   addButton(nav,"A",{1213,41,36,40},[this]{changeCompare(0);});addButton(nav,"B",{1250,41,36,40},[this]{changeCompare(1);});
-  addButton(nav,"⚙",{1424,40,40,42},[this]{openModal(2);});
+  addButton(nav,"SET",{1424,40,40,42},[this]{openModal(2);});
   addButton(nav,"A",{1355,172,46,33},[this]{setEngine(0);});addButton(nav,"B",{1402,172,46,33},[this]{setEngine(1);});
   spaceSearch.setBounds(39,235,251,37);spaceSearch.setTextToShowWhenEmpty("Search spaces",muted);spaceSearch.setColour(juce::TextEditor::backgroundColourId,bg);spaceSearch.setColour(juce::TextEditor::textColourId,white);spaceSearch.onTextChange=[this]{updateSpaces(true);};addAndMakeVisible(spaceSearch);
   spaceCategory.setBounds(39,281,251,32);spaceCategory.addItem("All spaces",1);juce::StringArray spaceCats;for(auto& item:evasion::spaces)spaceCats.addIfNotAlreadyThere(item.category);for(int i=0;i<spaceCats.size();++i)spaceCategory.addItem(spaceCats[i],i+2);spaceCategory.setSelectedId(1,juce::dontSendNotification);spaceCategory.onChange=[this]{updateSpaces(true);};addAndMakeVisible(spaceCategory);
@@ -188,10 +188,10 @@ public:
  ~Surface()override{stopTimer();sliderLinks.clear();switchLinks.clear();setLookAndFeel(nullptr);}
  void paint(juce::Graphics& g)override{
   g.fillAll(bg);g.setGradientFill(juce::ColourGradient(juce::Colour(0xff202b34),0,0,bg,0,108,false));g.fillRect(0,0,1492,106);
-  label(g,"LIBERTY",{26,17,220,20},15,cyan);label(g,juce::String::fromUTF8("ÉVASION"),{25,40,188,49},36,white);label(g,"CONVOVERB",{210,50,220,38},21,muted);
+  label(g,"LIBERTY",{26,17,220,20},15,cyan);label(g,juce::String::fromUTF8("\xc3\x89VASION"),{25,40,188,49},36,white);label(g,"CONVOVERB",{210,50,220,38},21,muted);
   label(g,"PRESET",{445,13,250,24},13);label(g,"100 FACTORY PROGRAMS",{990,13,250,24},12);
   g.setColour(edge);g.drawHorizontalLine(105,0,1492);g.drawHorizontalLine(142,0,1492);
-  label(g,"PARTITIONED FFT  •  TRUE-STEREO MATRIX",{25,108,950,32},12);label(g,"Beyond Space. Beyond Reality.",{1120,108,344,32},13,muted,juce::Justification::centredRight);
+  label(g,"PARTITIONED FFT  |  TRUE-STEREO MATRIX",{25,108,950,32},12);label(g,"Beyond Space. Beyond Reality.",{1120,108,344,32},13,muted,juce::Justification::centredRight);
   frame(g,{25,158,279,506});frame(g,{322,158,795,282});frame(g,{322,450,795,114});frame(g,{322,575,795,84});frame(g,{1135,158,329,506});frame(g,{25,680,1439,268});
   label(g,"SPACE LIBRARY",{42,174,205,25},15,white);label(g,"ORIGINAL PROCEDURAL IRs",{42,202,245,22},11,cyan);
   label(g,"70",{255,174,30,25},13,cyan,juce::Justification::centred);
@@ -211,7 +211,7 @@ public:
   if(!p.reduced.load()){for(int j=0;j<4;++j){float f=float(evasion::wrap01(visualTime*.4+j*.25));g.setColour(tint.withAlpha((1-f)*intensity*.36f));g.drawEllipse(juce::Rectangle<float>(30+720*f,12+190*f).withCentre(floor),1.4f);}}
   g.setGradientFill(juce::ColourGradient(juce::Colours::transparentBlack,0,294,juce::Colour(0xee0a141c),0,428,false));g.fillRect(333,294,773,134);
   g.restoreState();
-  label(g,engine==0?"ENGINE A · FOUR-PATH FFT":"ENGINE B · FOUR-PATH FFT",{339,173,400,27},13,cyan);
+  label(g,engine==0?"ENGINE A | FOUR-PATH FFT":"ENGINE B | FOUR-PATH FFT",{339,173,400,27},13,cyan);
   label(g,"ARTISTIC SPACE VIEW",{868,174,231,25},11,muted,juce::Justification::centredRight);
   auto& view=preview[engine];label(g,(p.irPath(engine).isEmpty()||p.irPath(engine).startsWith("factory:"))?"ORIGINAL PROCEDURAL COLLECTION":"MY IMPULSE RESPONSES",{344,331,590,25},12);label(g,view.name.isEmpty()?"Preparing response":view.name,{344,358,540,43},32,white);label(g,view.status,{344,402,730,24},13);label(g,juce::String(view.editedSeconds,2)+" s",{945,359,145,42},32,white,juce::Justification::centredRight);
   label(g,showEdited?"IMPULSE RESPONSE / EDITED":"IMPULSE RESPONSE / SOURCE WINDOW",{342,454,530,24},12,white);waveform(g,{366,483,704,51});label(g,"0 ms",{366,535,100,22},11);label(g,juce::String((showEdited?view.editedSeconds:view.sourceSeconds)*1000,0)+" ms",{970,535,100,22},11,muted,juce::Justification::centredRight);
@@ -228,10 +228,10 @@ public:
    if(creativePage==1){float phase=p.visualLfo.load();g.setColour(cyan);g.fillEllipse(851+30*evasion::wave(phase,int(p.value("modShape"))),648.f,6.f,6.f);label(g,juce::String(p.hostBpm.load(),1)+" BPM  /  "+(p.tempoAvailable.load()?"HOST":"FALLBACK"),{1152,631,298,26},11,cyan,juce::Justification::centred);}
   }
   for(auto& c:captions)label(g,c.second,c.first.reduced(5,0),13,white,c.first.getY()<650?juce::Justification::centred:juce::Justification::centredLeft);
-  g.setColour(edge);g.drawHorizontalLine(949,0,1492);label(g,"USER IR SUPPORT  •  FFT 256 SAMPLES LATENCY  •  2 × 4 PATHS",{25,955,850,33},12);
-  label(g,"OUTPUT",{1010,955,75,33},12);for(int c=0;c<2;++c){g.setColour(edge);g.fillRect(1090,963+c*10,175,6);float f=juce::jlimit(0.f,1.f,(juce::Decibels::gainToDecibels(peak[c],-60.f)+60.f)/60.f);g.setColour(peak[c]>1?juce::Colours::orange:cyan);g.fillRect(1090,963+c*10,int(f*175),6);}label(g,"LIBERTY / 07",{1330,955,136,33},11,muted,juce::Justification::centredRight);
+  g.setColour(edge);g.drawHorizontalLine(949,0,1492);label(g,"USER IR SUPPORT  |  FFT 256 SAMPLES LATENCY  |  2 x 4 PATHS",{25,955,850,33},12);
+  label(g,"OUTPUT",{1010,955,75,33},12);for(int c=0;c<2;++c){g.setColour(edge);g.fillRect(1090,963+c*10,175,6);float f=juce::jlimit(0.f,1.f,(juce::Decibels::gainToDecibels(peak[c],-60.f)+60.f)/60.f);g.setColour(peak[c]>1?juce::Colours::orange:cyan);g.fillRect(1090,963+c*10,int(f*175),6);}label(g,"LIBERTY / 09",{1330,955,136,33},11,muted,juce::Justification::centredRight);
   if(modal){g.fillAll(juce::Colours::black.withAlpha(.65f));frame(g,{327,180,835,631},juce::Colour(0xff172632));label(g,isLibraryModal()?"LIBERTY SOUND LIBRARY":"EVASION CONVOVERB",{355,207,720,25},13,cyan);label(g,modal==1?"Find your space.":(modal==3?"Acoustic spaces  /  70":(modal==4?"Real-time analysis":(modal==5?"Engine EQ response":"Engine & display"))),{355,235,720,48},30,white);
-   if(isLibraryModal()){label(g,fileStatus.isNotEmpty()?fileStatus:"Original procedural IRs • not measured acoustic recordings",{355,760,778,27},13);}
+   if(isLibraryModal()){label(g,fileStatus.isNotEmpty()?fileStatus:"Original procedural IRs | not measured acoustic recordings",{355,760,778,27},13);}
    else if(modal==4){
     auto spectrum=juce::Rectangle<int>(355,306,778,205);frame(g,spectrum,bg);label(g,"OUTPUT FFT / 4096 SAMPLES / L + R",{366,312,650,20},13,cyan);
     for(int i=0;i<5;++i){float y=340+i*37;g.setColour(edge);g.drawHorizontalLine(int(y),370,1120);label(g,juce::String(6-i*24)+" dB",{372,int(y),65,15},10,muted);}
@@ -253,7 +253,7 @@ public:
     for(int j:{0,2,5,7}){float x=385+712*float(std::log10(p.value(specs[b+j].id)/20.)/3),y=510-10*p.value(specs[b+j+1].id);g.setColour(j==7?violet:cyan);g.fillEllipse(x-6,y-6,12,12);}
     label(g,"Drag a band to change frequency and gain. Q remains in TONE.",{365,744,752,32},14);label(g,engine==0?"ENGINE A":"ENGINE B",{365,280,400,24},13,cyan);
    }
-   else{label(g,"Real partitioned FFT convolution",{355,360,770,38},18,white);label(g,"Two independent four-path engines with editable user IRs.",{355,403,770,32},15);label(g,"MIDI Learn: right-click a parameter and move a MIDI CC.",{355,440,770,32},15);label(g,"256 samples fixed host latency. Stereo and mono-to-stereo.",{355,477,770,32},15);label(g,"Scope of this version",{355,536,770,38},18,white);label(g,"Source <= 8 s; edited IR <= 4 s. Independent engine EQ.",{355,575,770,32},15);label(g,"Space visualization is artistic; waveform displays source peaks.",{355,612,770,32},15);}
+   else{label(g,"Real partitioned FFT convolution",{355,360,770,38},18,white);label(g,"Two independent four-path engines with editable user IRs.",{355,403,770,32},15);label(g,"MIDI Learn: right-click a parameter and move a MIDI CC.",{355,440,770,32},15);label(g,"256 samples fixed host latency. Stereo and mono-to-stereo.",{355,477,770,32},15);label(g,"Scope of this version",{355,536,770,38},18,white);label(g,"Source <= 8 s; edited IR <= 4 s. Independent engine EQ.",{355,575,770,32},15);label(g,"Space visualization is artistic; source and edited IR peaks are available.",{355,612,770,32},15);}
   }
  }
 };

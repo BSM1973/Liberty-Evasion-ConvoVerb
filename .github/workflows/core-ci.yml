@@ -1,4 +1,4 @@
-name: Evasion v0.8 - Native plugin
+name: Evasion v0.9 - Native plugin
 on:
   push:
     branches: [main]
@@ -25,8 +25,21 @@ jobs:
         run: cmake -S . -B build ${{ matrix.flags }} -DCMAKE_BUILD_TYPE=Release
       - name: Compile native plugins and DSP tests
         run: cmake --build build --config Release --parallel 2
+      - name: UTF-8 and source integrity
+        run: python tests/utf8_check.py
       - name: Test DSP
         run: ctest --test-dir build -C Release --output-on-failure -V
+      - name: Validate Audio Unit in macOS host tool
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          bundle="build/EvasionConvoVerb_artefacts/Release/AU/Evasion ConvoVerb.component"
+          codesign --force --deep --sign - "$bundle"
+          ditto "$bundle" "$HOME/Library/Audio/Plug-Ins/Components/Evasion ConvoVerb.component"
+          auval -v aufx EvCv Lbms 2>&1 | tee build/auval.log
+          grep -F 'AU VALIDATION SUCCEEDED' build/auval.log
       - name: Package macOS bundles
         if: runner.os == 'macOS'
         run: |
@@ -41,9 +54,13 @@ jobs:
           Compress-Archive -Path "build/EvasionConvoVerb_artefacts/Release/VST3/Evasion ConvoVerb.vst3" -DestinationPath dist/Evasion-ConvoVerb-VST3-x64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: evasion-v0.8-${{ matrix.os }}
+          name: evasion-v0.9-${{ matrix.os }}
           path: |
             dist/*.zip
             build/Testing/Temporary/LastTest.log
             build/visual-qa/*.png
+            build/auval.log
+            docs/MANUEL-FR.md
+            docs/MANUAL-EN.md
+            docs/QC-v0.9.md
           if-no-files-found: error
