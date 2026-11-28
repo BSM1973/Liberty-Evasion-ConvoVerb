@@ -1,28 +1,14 @@
-# ÉVASION CONVOVERB — v0.1 DSP & MIDI CORE
+# ÉVASION CONVOVERB — v0.2 NATIVE INTERFACE
 Liberty Music Software — Beyond Space. Beyond Reality.
 
-Portable C++17 DSP development foundation, not yet an installable AU/VST3 plugin.
-Real four-path partitioned FFT convolution, independent parallel A/B engines, smoothed morph and wet/dry mix, fixed partition latency, MIDI CC learn with channel, range, inversion and snapshot recall.
-IR arrays must already match sample rate. No GUI, IR loader, factory library, DAW wrapper or commercial installer yet. Safe live IR changes and host latency reporting remain to be implemented. Linear morph can cause phase cancellation.
+Native JUCE AU/VST3 development preview. v0.1 core tests passed on macOS and Windows. v0.2 native builds require CI validation.
 
-## Build and test
-```sh
-cmake -S . -B build
-cmake --build build --config Release
-ctest --test-dir build -C Release --output-on-failure
-```
-CI tests the DSP core on macOS ARM64 and Windows x64. Artifacts are test binaries and reports, not audio plugins.
+Implemented in source: two independent fixed original procedural four-path FFT IRs (Modern Room, Glass Hall), parallel morph, independent pre-delay/damping/width/gain/pan/mute, global wet/dry mix, bypass, input/output gain, wet solo, high-pass, input-driven ducking and gate, 27 DAW parameters, right-click MIDI CC Learn and removal, host state including mappings, session preset snapshot, A/B parameter comparison, source waveform and output meters. Host latency is 128 samples. MIDI routing is host-dependent; CC changes currently applied at block start. Live state restore and DAW host compatibility require validation.
 
-## Visual contract
-Six original reference screenshots (IR EDIT, TONE, DYNAMICS, DUAL ENGINE, preset browser, settings) remain in the original local archive; not uploaded in this commit. Reproduce them faithfully using live controls, graphite/cyan/violet color scheme, exact panel proportions, logo and typography. No overlap, clipping, corrupted characters or main control panel scrollbars. Add MIDI Learn via context menus; new functions in dedicated tabs/dialogs. Validate Retina and 13-inch displays. Preserve original English labels unless localized mode is selected.
+UI follows original six references structurally, with four bottom tabs, space panel, waveform, rotary controls, preset and settings overlays. It is not pixel-identical yet. Unsupported controls are explicitly marked pending; original screenshots have not been committed. No claims of measured acoustic spaces, full preset library or full visual fidelity.
 
-## Roadmap
-- v0.2: Native JUCE AU/VST3 wrapper, host parameters, tempo, MIDI input, automation and reference UI.
-- v0.3: WAV/AIFF mono/stereo/true-stereo import, resampling, safe switching, custom IR library and editing.
-- v0.4: Original or licensed IRs with provenance, exactly 100 unique factory presets plus separate Init (15 vocal; 10 each drums, guitar, piano/keys, orchestral/cinematic, rooms/studios, halls, plates/springs, ambient/experimental; 5 mixing/mastering).
-- v0.5: Independent engine controls, routing, EQ and dynamics.
-- v0.6: Freeze, shimmer, hybrid tail, modulation, external sidechain, gate and creative effects.
-- v0.7: Real waveform, spectrum, correlation, meters and clearly labeled artistic spatial visualization.
-- v0.8–v1.0: CPU optimization, tests across 44.1–192 kHz, reliable recall, offline rendering, DAW validation, macOS ARM64 AU/VST3 and Windows x64 VST3, commercial installers and Apple notarization via Liberty Release Center.
+Not implemented: custom IR import and transformations (size, decay, trim, reverse, fades), 12+ spaces, 100 factory presets, full EQ, advanced routing, external sidechain, freeze/shimmer, tempo sync, full MIDI mapping range editor/import/export, commercial signing. Native binaries are unsigned development builds, not commercial installers.
 
-No feature is considered complete before actual implementation and validation.
+Build: cmake -S . -B build; cmake --build build --config Release; ctest --test-dir build -C Release --output-on-failure
+Use -DEVASION_BUILD_PLUGIN=OFF for standalone core tests without JUCE.
+Roadmap: v0.3 IR loader/editor; v0.4 factory library and 100 presets; v0.5 routing/EQ/dynamics; v0.6 creative effects; v0.7 visual perfection; v0.8 performance; v0.9 quality control; v1.0 commercial release via Liberty Release Center.
