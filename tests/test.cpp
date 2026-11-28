@@ -1,5 +1,6 @@
 #include "Convolution.hpp"
 #include "MidiLearn.hpp"
+#include "IRTransform.hpp"
 #include <cassert>
 #include <iostream>
 #include <random>
@@ -15,4 +16,12 @@ int main(){
     std::cout<<"PASS: dual engine morph and dry/wet latency alignment\n";
     MidiLearn<16> m;m.arm(2);std::array<float,16> vals{};auto apply=[&](size_t i,float v)noexcept{vals[i]=v;};m.onCC(3,74,127,apply);assert(vals[2]==1);assert(m.map(3,3,74,.2f,.8f,true));m.onCC(3,74,0,apply);assert(vals[2]==0&&std::abs(vals[3]-.8f)<.0001f);m.onCC(2,74,127,apply);assert(vals[2]==0);auto s=m.snapshot();m.clear(2);m.onCC(3,74,127,apply);assert(vals[2]==0);assert(m.restore(s));m.onCC(3,74,127,apply);assert(vals[2]==1&&std::abs(vals[3]-.2f)<.0001f);assert(!m.map(2,0,74));s[0]=1ull<<50;assert(!m.restore(s));
     std::cout<<"PASS: MIDI Learn, shared CC, channel, range, inversion, clear, restore and invalid state\n";
+    IR impulse;impulse[0]={1,0,0,0};impulse[3]={0,0,.5f,0};
+    IREdit edit;edit.fadeOut=0;auto clean=transformIR(impulse,48000,48000,edit);assert(clean[0]==impulse[0]&&clean[3]==impulse[3]);
+    edit.reverse=true;auto rev=transformIR(impulse,48000,48000,edit);assert(rev[0][3]==1&&rev[3][1]==.5f);
+    edit.reverse=false;edit.size=200;auto stretched=transformIR(impulse,48000,48000,edit);assert(stretched[0].size()==8);
+    edit.size=100;edit.start=50;auto trimmed=transformIR(impulse,48000,48000,edit);assert(trimmed[0].size()==2&&trimmed[3][0]==.5f);
+    edit.normalize=true;auto norm=transformIR(impulse,48000,48000,edit);assert(std::abs(norm[3][0]-.99f)<1e-5f);
+    edit=IREdit{};edit.fadeOut=0;auto converted=transformIR(impulse,48000,96000,edit);assert(converted[0].size()==8);
+    std::cout<<"PASS: IR transform identity, reverse, size, trim, normalize, resample\n";
 }

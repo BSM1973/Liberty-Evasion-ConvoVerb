@@ -12,19 +12,22 @@ Processor::Processor():AudioProcessor(BusesProperties().withInput("Input",juce::
 bool Processor::isBusesLayoutSupported(const BusesLayout& l)const{
  auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();return out==juce::AudioChannelSet::stereo()&&(in==out||in==juce::AudioChannelSet::mono());
 }
-void Processor::Path::prepare(double sr,int id){conv.prepare(makeIR(sr,id),128);delay.assign(size_t(std::ceil(sr*.5))+3,{0,0});pos=0;delaySmooth=0;lp={};}
+void Processor::Path::prepare(double sr,int id){clearQueues();conv=std::make_unique<evasion::TrueStereoConvolver>();conv->prepare(makeIR(sr,id),128);fadeSamples=std::max(1,int(sr*.05));delay.assign(size_t(std::ceil(sr*.5))+3,{0,0});pos=0;delaySmooth=0;lp={};}
 std::array<float,2> Processor::Path::run(float l,float r,float ds,float damping,float width,float gain,float pan,float mute,float smooth){
  delaySmooth+=smooth*(ds-delaySmooth);
  delay[pos]={l,r};
  float rd=float(pos)-juce::jlimit(0.f,float(delay.size()-2),delaySmooth);if(rd<0)rd+=float(delay.size());
  auto i=size_t(rd),j=(i+1)%delay.size();float f=rd-float(i);
- auto wet=conv.process(delay[i][0]+f*(delay[j][0]-delay[i][0]),delay[i][1]+f*(delay[j][1]-delay[i][1]));
+ float dl=delay[i][0]+f*(delay[j][0]-delay[i][0]),dr=delay[i][1]+f*(delay[j][1]-delay[i][1]);
+ if(!incoming&&retired.load(std::memory_order_acquire)==nullptr){if(auto* next=pending.exchange(nullptr,std::memory_order_acq_rel)){incoming.reset(next);warmup=128;transition=0;}}
+ auto wet=conv->process(dl,dr);
+ if(incoming){auto nw=incoming->process(dl,dr);if(warmup>0)--warmup;else{float t=float(++transition)/float(fadeSamples);for(size_t ch=0;ch<2;++ch)wet[ch]+=t*(nw[ch]-wet[ch]);if(transition>=fadeSamples){retired.store(conv.release(),std::memory_order_release);conv=std::move(incoming);transition=0;}}}
  pos=(pos+1)%delay.size();
  for(size_t c=0;c<2;++c){lp[c]+=damping*(wet[c]-lp[c]);wet[c]=lp[c];}
  float mid=(wet[0]+wet[1])*.5f,side=(wet[0]-wet[1])*.5f*width;
  return {(mid+side)*gain*(1-std::max(0.f,pan))*(1-mute),(mid-side)*gain*(1+std::min(0.f,pan))*(1-mute)};
 }
-void Processor::prepareToPlay(double sr,int){ready=false;rate=sr;for(int i=0;i<2;++i)engines[size_t(i)].prepare(sr,i);dry={};cursor=0;low={};envelope=0;gateGain=1;smooth=float(1-std::exp(-1/(.02*sr)));for(size_t i=0;i<count;++i)smoothed[i]=values[i]->load();for(size_t e=0;e<2;++e)engines[e].delaySmooth=smoothed[e*6]*float(sr*.001);setLatencySamples(128);ready=true;}
+void Processor::prepareToPlay(double sr,int){ready=false;stopIRWorker();rate=sr;for(int i=0;i<2;++i)engines[size_t(i)].prepare(sr,i);dry={};cursor=0;low={};envelope=0;gateGain=1;smooth=float(1-std::exp(-1/(.02*sr)));for(size_t i=0;i<count;++i)smoothed[i]=values[i]->load();for(size_t e=0;e<2;++e)engines[e].delaySmooth=smoothed[e*6]*float(sr*.001);setLatencySamples(128);for(int e=0;e<2;++e){try{auto source=sourceFor(e,irPath(e),sr);auto edited=evasion::transformIR(source.ir,source.rate,sr,editFor(e));engines[size_t(e)].conv->prepare(edited,128);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,edited,sr);}catch(const std::exception& ex){auto source=sourceFor(e,{},sr);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,source.ir,sr);irViews[size_t(e)].status=ex.what();}}ready=true;stopWorker.store(false);irWorker=std::thread([this]{runIRWorker();});}
 void Processor::process(juce::AudioBuffer<float>& b,juce::MidiBuffer& messages,bool bypassed){
  juce::ScopedNoDenormals noDenormals;
  if(!ready||b.getNumChannels()<2)return;
@@ -52,13 +55,45 @@ void Processor::process(juce::AudioBuffer<float>& b,juce::MidiBuffer& messages,b
  }
  outputL.store(peakL);outputR.store(peakR);
 }
+Processor::~Processor(){stopIRWorker();}
+void Processor::releaseResources(){ready=false;stopIRWorker();}
+void Processor::stopIRWorker(){stopWorker.store(true);if(irWorker.joinable())irWorker.join();}
+juce::String Processor::irPath(int e)const{std::lock_guard<std::mutex> lock(irMutex);return irPaths[size_t(e)];}
+IRView Processor::irView(int e)const{std::lock_guard<std::mutex> lock(irMutex);return irViews[size_t(e)];}
+juce::StringArray Processor::library()const{std::lock_guard<std::mutex> lock(irMutex);return irLibrary;}
+void Processor::requestIR(int e,const juce::String& path){std::lock_guard<std::mutex> lock(irMutex);irPaths[size_t(e)]=path;irRevision[size_t(e)].fetch_add(1);if(path.isNotEmpty())irLibrary.addIfNotAlreadyThere(path);irViews[size_t(e)].status="Loading / preparing";}
+IRSource Processor::sourceFor(int e,const juce::String& path,double sr)const{if(path.isNotEmpty())return loadIR(path);return {makeIR(sr,e),sr,e==0?"Modern Room":"Glass Hall"};}
+evasion::IREdit Processor::editFor(int e)const{size_t i=27+size_t(e)*9;evasion::IREdit x;x.size=values[i]->load();x.decay=values[i+1]->load();x.start=values[i+2]->load();x.end=values[i+3]->load();x.fadeIn=values[i+4]->load();x.fadeOut=values[i+5]->load();x.earlyLate=values[i+6]->load();x.reverse=values[i+7]->load()>.5f;x.normalize=values[i+8]->load()>.5f;return x;}
+void Processor::runIRWorker(){
+ std::array<juce::String,2> lastPath;std::array<std::array<float,9>,2> last{};for(auto& v:last)v.fill(-9999);
+ std::array<IRSource,2> sources;std::array<bool,2> cached{};std::array<unsigned,2> revision{};
+ while(!stopWorker.load()){
+  for(int e=0;e<2&&!stopWorker.load();++e){size_t k=size_t(e);auto& engine=engines[k];delete engine.retired.exchange(nullptr,std::memory_order_acq_rel);
+   auto path=irPath(e);std::array<float,9> edit{};for(size_t j=0;j<9;++j)edit[j]=values[27+k*9+j]->load();
+   auto rev=irRevision[k].load();if(last[k]==edit&&lastPath[k]==path&&revision[k]==rev)continue;
+   bool changed=path!=lastPath[k]||revision[k]!=rev;last[k]=edit;lastPath[k]=path;revision[k]=rev;
+   if(changed)cached[k]=false;
+   try{if(!cached[k]){sources[k]=sourceFor(e,path,rate);cached[k]=true;}
+    evasion::IREdit x{edit[0],edit[1],edit[2],edit[3],edit[4],edit[5],edit[6],edit[7]>.5f,edit[8]>.5f};
+    auto edited=evasion::transformIR(sources[k].ir,sources[k].rate,rate,x);
+    auto next=std::make_unique<evasion::TrueStereoConvolver>();next->prepare(edited,128);
+    if(stopWorker.load())break;
+    bool stale=irPath(e)!=path||irRevision[k].load()!=rev;for(size_t j=0;j<9;++j)stale|=values[27+k*9+j]->load()!=edit[j];if(stale){last[k].fill(-9999);continue;}
+    auto view=makeView(sources[k],edited,rate);
+    delete engine.pending.exchange(next.release(),std::memory_order_acq_rel);
+    {std::lock_guard<std::mutex> lock(irMutex);irViews[k]=std::move(view);}
+   }catch(const std::exception& ex){std::lock_guard<std::mutex> lock(irMutex);irViews[k].status=juce::String(ex.what())+" / previous IR retained";}
+  }
+  std::this_thread::sleep_for(std::chrono::milliseconds(80));
+ }
+}
 void Processor::resetParameters(){for(auto* p:parameters){p->beginChangeGesture();p->setValueNotifyingHost(p->getDefaultValue());p->endChangeGesture();}}
 void Processor::getStateInformation(juce::MemoryBlock& dest){
- auto root=state.copyState();root.setProperty("reduced",reduced.load(),nullptr);root.setProperty("lighter",lighter.load(),nullptr);juce::ValueTree maps("MIDI");auto snap=midi.snapshot();for(size_t i=0;i<count;++i)maps.setProperty(juce::Identifier(specs[i].id),juce::String::toHexString(juce::int64(snap[i])),nullptr);
+ auto root=state.copyState();{std::lock_guard<std::mutex> lock(irMutex);juce::ValueTree assets("IR_ASSETS");assets.setProperty("a",irPaths[0],nullptr);assets.setProperty("b",irPaths[1],nullptr);for(auto& path:irLibrary){juce::ValueTree item("FILE");item.setProperty("path",path,nullptr);assets.appendChild(item,nullptr);}root.appendChild(assets,nullptr);}root.setProperty("reduced",reduced.load(),nullptr);root.setProperty("lighter",lighter.load(),nullptr);juce::ValueTree maps("MIDI");auto snap=midi.snapshot();for(size_t i=0;i<count;++i)maps.setProperty(juce::Identifier(specs[i].id),juce::String::toHexString(juce::int64(snap[i])),nullptr);
  root.appendChild(maps,nullptr);if(savedPreset.isValid()){juce::ValueTree p("USER_PRESET");p.appendChild(savedPreset.createCopy(),nullptr);root.appendChild(p,nullptr);}if(auto xml=root.createXml())copyXmlToBinary(*xml,dest);
 }
 void Processor::setStateInformation(const void* data,int size){
- if(auto xml=getXmlFromBinary(data,size)){auto root=juce::ValueTree::fromXml(*xml);if(!root.hasType("EVASION"))return;reduced.store(bool(root.getProperty("reduced",false)));lighter.store(bool(root.getProperty("lighter",false)));auto maps=root.getChildWithName("MIDI");evasion::MidiLearn<count>::Snapshot snap{};if(maps.isValid()){for(size_t i=0;i<count;++i)snap[i]=uint64_t(maps.getProperty(juce::Identifier(specs[i].id)).toString().getHexValue64());root.removeChild(maps,nullptr);}midi.restore(snap);auto user=root.getChildWithName("USER_PRESET");savedPreset=user.isValid()&&user.getNumChildren()>0?user.getChild(0).createCopy():juce::ValueTree{};if(user.isValid())root.removeChild(user,nullptr);root.removeProperty("reduced",nullptr);root.removeProperty("lighter",nullptr);state.replaceState(root);}
+ if(auto xml=getXmlFromBinary(data,size)){auto root=juce::ValueTree::fromXml(*xml);if(!root.hasType("EVASION"))return;auto assets=root.getChildWithName("IR_ASSETS");{std::lock_guard<std::mutex> lock(irMutex);irPaths[0]=assets.getProperty("a",juce::String()).toString();irPaths[1]=assets.getProperty("b",juce::String()).toString();for(auto& rev:irRevision)rev.fetch_add(1);irLibrary.clear();for(int i=0;i<assets.getNumChildren();++i)irLibrary.addIfNotAlreadyThere(assets.getChild(i).getProperty("path").toString());}if(assets.isValid())root.removeChild(assets,nullptr);reduced.store(bool(root.getProperty("reduced",false)));lighter.store(bool(root.getProperty("lighter",false)));auto maps=root.getChildWithName("MIDI");evasion::MidiLearn<count>::Snapshot snap{};if(maps.isValid()){for(size_t i=0;i<count;++i)snap[i]=uint64_t(maps.getProperty(juce::Identifier(specs[i].id)).toString().getHexValue64());root.removeChild(maps,nullptr);}midi.restore(snap);auto user=root.getChildWithName("USER_PRESET");savedPreset=user.isValid()&&user.getNumChildren()>0?user.getChild(0).createCopy():juce::ValueTree{};if(user.isValid())root.removeChild(user,nullptr);root.removeProperty("reduced",nullptr);root.removeProperty("lighter",nullptr);state.replaceState(root);}
 }
 juce::AudioProcessorEditor* Processor::createEditor(){return new Editor(*this);}
 }

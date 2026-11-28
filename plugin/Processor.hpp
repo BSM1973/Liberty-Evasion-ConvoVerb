@@ -3,6 +3,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "Convolution.hpp"
 #include "MidiLearn.hpp"
+#include "IRLoader.hpp"
 #include <array>
 #include <atomic>
 #include <vector>
@@ -13,7 +14,25 @@ inline constexpr Spec specs[]={
  {"a_pre","A Pre-delay",0,500,18,.1f,"ms"},{"a_damp","A Damping",1000,20000,11000,1,"Hz"},{"a_width","A Width",0,200,100,.1f,"%"},{"a_gain","A Gain",-18,6,0,.1f,"dB"},{"a_pan","A Pan",-100,100,0,.1f,"%"},{"a_mute","A Mute",0,1,0,1,""},
  {"b_pre","B Pre-delay",0,500,18,.1f,"ms"},{"b_damp","B Damping",1000,20000,11000,1,"Hz"},{"b_width","B Width",0,200,100,.1f,"%"},{"b_gain","B Gain",-18,6,0,.1f,"dB"},{"b_pan","B Pan",-100,100,0,.1f,"%"},{"b_mute","B Mute",0,1,0,1,""},
  {"morph","Morph A/B",0,100,25,.1f,"%"},{"mix","Mix",0,100,25,.1f,"%"},{"input","Input gain",-24,12,0,.1f,"dB"},{"output","Output gain",-24,12,0,.1f,"dB"},{"wet","Wet solo",0,1,0,1,""},{"bypass","Bypass",0,1,0,1,""},
- {"lowcut","Low cut",20,1000,100,1,"Hz"},{"duck","Ducking depth",0,100,0,.1f,"%"},{"threshold","Ducking threshold",-60,0,-24,.1f,"dB"},{"ratio","Ratio",1,12,4,.1f,""},{"attack","Attack",1,200,12,.1f,"ms"},{"release","Release",20,2000,250,1,"ms"},{"gate","Reverb gate",0,1,0,1,""},{"gateThreshold","Gate threshold",-80,-6,-48,.1f,"dB"},{"gateRelease","Gate release",10,1000,180,1,"ms"}
+ {"lowcut","Low cut",20,1000,100,1,"Hz"},{"duck","Ducking depth",0,100,0,.1f,"%"},{"threshold","Ducking threshold",-60,0,-24,.1f,"dB"},{"ratio","Ratio",1,12,4,.1f,""},{"attack","Attack",1,200,12,.1f,"ms"},{"release","Release",20,2000,250,1,"ms"},{"gate","Reverb gate",0,1,0,1,""},{"gateThreshold","Gate threshold",-80,-6,-48,.1f,"dB"},{"gateRelease","Gate release",10,1000,180,1,"ms"},
+ {"a_size","A Size",25,200,100,0.1f, "%"},
+ {"a_decay","A Decay",10,400,100,0.1f, "%"},
+ {"a_start","A IR start position",0,95,0,0.1f, "%"},
+ {"a_end","A IR end position",5,100,100,0.1f, "%"},
+ {"a_fadein","A IR fade in",0,50,0,0.1f, "%"},
+ {"a_fadeout","A IR fade out",0,50,10,0.1f, "%"},
+ {"a_earlylate","A Early / late balance",-100,100,0,0.1f, "%"},
+ {"a_reverse","A Reverse impulse",0,1,0,1, ""},
+ {"a_normalize","A Normalize IR",0,1,0,1, ""},
+ {"b_size","B Size",25,200,100,0.1f, "%"},
+ {"b_decay","B Decay",10,400,100,0.1f, "%"},
+ {"b_start","B IR start position",0,95,0,0.1f, "%"},
+ {"b_end","B IR end position",5,100,100,0.1f, "%"},
+ {"b_fadein","B IR fade in",0,50,0,0.1f, "%"},
+ {"b_fadeout","B IR fade out",0,50,10,0.1f, "%"},
+ {"b_earlylate","B Early / late balance",-100,100,0,0.1f, "%"},
+ {"b_reverse","B Reverse impulse",0,1,0,1, ""},
+ {"b_normalize","B Normalize IR",0,1,0,1, ""}
 };
 inline constexpr size_t count=sizeof(specs)/sizeof(specs[0]);
 inline int indexOf(const juce::String& id){for(size_t i=0;i<count;++i)if(id==specs[i].id)return int(i);return -1;}
@@ -35,7 +54,11 @@ inline evasion::IR makeIR(double sr,int engine){
 }
 class Processor final:public juce::AudioProcessor {
  struct Path{
-  evasion::TrueStereoConvolver conv;
+  std::unique_ptr<evasion::TrueStereoConvolver> conv, incoming;
+  std::atomic<evasion::TrueStereoConvolver*> pending{nullptr},retired{nullptr};
+  int transition=0,warmup=0,fadeSamples=2400;
+  ~Path(){delete pending.exchange(nullptr);delete retired.exchange(nullptr);}
+  void clearQueues(){delete pending.exchange(nullptr);delete retired.exchange(nullptr);incoming.reset();transition=warmup=0;}
   std::vector<std::array<float,2>> delay;
   size_t pos=0;
   float delaySmooth=0;
@@ -53,6 +76,18 @@ class Processor final:public juce::AudioProcessor {
  std::array<std::atomic<float>*,count> values{};
  std::array<juce::RangedAudioParameter*,count> parameters{};
  bool ready=false;
+ mutable std::mutex irMutex;
+ std::array<juce::String,2> irPaths;
+ std::array<std::atomic<unsigned>,2> irRevision{};
+ std::array<IRView,2> irViews;
+ juce::StringArray irLibrary;
+ std::atomic<bool> stopWorker{true};
+ std::thread irWorker;
+ void stopIRWorker();
+ void runIRWorker();
+ evasion::IREdit editFor(int) const;
+ IRSource sourceFor(int,const juce::String&,double) const;
+ std::atomic<double> tail{4.5};
  void process(juce::AudioBuffer<float>&,juce::MidiBuffer&,bool);
  static juce::AudioProcessorValueTreeState::ParameterLayout layout();
 public:
@@ -62,11 +97,16 @@ public:
  std::atomic<bool> reduced{false},lighter{false};
  juce::ValueTree savedPreset;
  Processor();
+ ~Processor() override;
+ void requestIR(int,const juce::String&);
+ IRView irView(int) const;
+ juce::StringArray library() const;
+ juce::String irPath(int) const;
  const juce::String getName()const override{return "Evasion ConvoVerb";}
  bool acceptsMidi()const override{return true;}
  bool producesMidi()const override{return false;}
  bool isMidiEffect()const override{return false;}
- double getTailLengthSeconds()const override{return 1.0;}
+ double getTailLengthSeconds()const override{return tail.load();}
  int getNumPrograms()override{return 1;}
  int getCurrentProgram()override{return 0;}
  void setCurrentProgram(int)override{}
@@ -76,7 +116,7 @@ public:
  juce::AudioProcessorEditor* createEditor()override;
  bool isBusesLayoutSupported(const BusesLayout&)const override;
  void prepareToPlay(double,int)override;
- void releaseResources()override{ready=false;}
+ void releaseResources()override;
  void processBlock(juce::AudioBuffer<float>& b,juce::MidiBuffer& m)override{process(b,m,false);}
  void processBlockBypassed(juce::AudioBuffer<float>& b,juce::MidiBuffer& m)override{process(b,m,true);}
  juce::AudioProcessorParameter* getBypassParameter()const override{return parameters[17];}

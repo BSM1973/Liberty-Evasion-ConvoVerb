@@ -21,13 +21,17 @@ class TrueStereoConvolver {
     size_t b_=0,n_=0,p_=0,head_=0,pos_=0;
     using Bank=std::vector<std::vector<Complex>>;
     std::array<Bank,4> h_;
+    std::array<std::vector<unsigned char>,4> nonzero_;
     std::array<Bank,2> x_;
     std::array<std::vector<Complex>,2> work_;
     std::array<std::vector<float>,2> in_,out_,overlap_;
     void block() noexcept {
         for(size_t c=0;c<2;++c){auto& f=x_[c][head_];std::fill(f.begin(),f.end(),Complex{});for(size_t i=0;i<b_;++i)f[i]=in_[c][i];fft(f,false);}
         for(size_t o=0;o<2;++o){auto& y=work_[o];std::fill(y.begin(),y.end(),Complex{});
-            for(size_t p=0;p<p_;++p){auto k=(head_+p_-p)%p_;for(size_t i=0;i<n_;++i)y[i]+=h_[o][p][i]*x_[0][k][i]+h_[2+o][p][i]*x_[1][k][i];}
+            for(size_t p=0;p<p_;++p){auto k=(head_+p_-p)%p_;const bool left=nonzero_[o][p]!=0,right=nonzero_[2+o][p]!=0;
+            if(left&&right){for(size_t i=0;i<n_;++i)y[i]+=h_[o][p][i]*x_[0][k][i]+h_[2+o][p][i]*x_[1][k][i];}
+            else if(left){for(size_t i=0;i<n_;++i)y[i]+=h_[o][p][i]*x_[0][k][i];}
+            else if(right){for(size_t i=0;i<n_;++i)y[i]+=h_[2+o][p][i]*x_[1][k][i];}}
             fft(y,true);for(size_t i=0;i<b_;++i){out_[o][i]=y[i].real()+overlap_[o][i];overlap_[o][i]=y[i+b_].real();}}
         head_=(head_+1)%p_;
     }
@@ -36,7 +40,7 @@ public:
         if(partition<2 || partition>4096 || (partition&(partition-1)))throw std::invalid_argument("partition must be power of two, 2..4096");
         size_t length=0;for(auto& path:ir){length=std::max(length,path.size());for(float v:path)if(!std::isfinite(v))throw std::invalid_argument("non-finite IR");}
         if(!length)throw std::invalid_argument("empty IR");b_=partition;n_=2*b_;p_=(length+b_-1)/b_;head_=pos_=0;
-        for(size_t c=0;c<4;++c){h_[c].assign(p_,std::vector<Complex>(n_));for(size_t p=0;p<p_;++p){auto& f=h_[c][p];for(size_t i=0;i<b_ && p*b_+i<ir[c].size();++i)f[i]=ir[c][p*b_+i];fft(f,false);}}
+        for(size_t c=0;c<4;++c){h_[c].assign(p_,std::vector<Complex>(n_));nonzero_[c].assign(p_,0);for(size_t p=0;p<p_;++p){auto& f=h_[c][p];for(size_t i=0;i<b_ && p*b_+i<ir[c].size();++i){float v=ir[c][p*b_+i];f[i]=v;if(v!=0)nonzero_[c][p]=1;}if(nonzero_[c][p])fft(f,false);}}
         for(size_t c=0;c<2;++c){x_[c].assign(p_,std::vector<Complex>(n_));work_[c].assign(n_,{});in_[c].assign(b_,0);out_[c].assign(b_,0);overlap_[c].assign(b_,0);}
     }
     size_t latency() const noexcept{return b_;}
