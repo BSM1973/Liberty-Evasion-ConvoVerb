@@ -1,16 +1,22 @@
 #include "Processor.hpp"
 #include "Editor.hpp"
 namespace ec {
+namespace {
+juce::File favouriteFile(){return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("Liberty Music Software").getChildFile("Evasion ConvoVerb").getChildFile("favorites.txt");}
+juce::StringArray readGlobalFavourites(){juce::StringArray keys;keys.addLines(favouriteFile().loadFileAsString());keys.removeEmptyStrings();keys.removeDuplicates(false);return keys;}
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout Processor::layout(){
  juce::AudioProcessorValueTreeState::ParameterLayout l;
  for(auto& s:specs){juce::ParameterID id{s.id,1};if(s.step==1&&s.min==0&&s.max==1)l.add(std::make_unique<juce::AudioParameterBool>(id,s.name,s.def!=0));else l.add(std::make_unique<juce::AudioParameterFloat>(id,s.name,juce::NormalisableRange<float>(s.min,s.max,s.step),s.def));}
  return l;
 }
-Processor::Processor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withOutput("Output",juce::AudioChannelSet::stereo(),true)),state(*this,nullptr,"EVASION",layout()){
+Processor::Processor():AudioProcessor(BusesProperties().withInput("Input",juce::AudioChannelSet::stereo(),true).withInput("Sidechain",juce::AudioChannelSet::stereo(),false).withOutput("Output",juce::AudioChannelSet::stereo(),true)),state(*this,nullptr,"EVASION",layout()){
  for(size_t i=0;i<count;++i){values[i]=state.getRawParameterValue(specs[i].id);parameters[i]=state.getParameter(specs[i].id);}
+ favouriteKeys=readGlobalFavourites();
 }
 bool Processor::isBusesLayoutSupported(const BusesLayout& l)const{
- auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();return out==juce::AudioChannelSet::stereo()&&(in==out||in==juce::AudioChannelSet::mono());
+ auto in=l.getMainInputChannelSet(),out=l.getMainOutputChannelSet();auto side=l.getChannelSet(true,1);return out==juce::AudioChannelSet::stereo()&&(in==out||in==juce::AudioChannelSet::mono())&&(side.isDisabled()||side==juce::AudioChannelSet::mono()||side==juce::AudioChannelSet::stereo());
 }
 void Processor::Path::prepare(double sr,int id){clearQueues();conv=std::make_unique<evasion::TrueStereoConvolver>();conv->prepare(makeIR(sr,id),128);fadeSamples=std::max(1,int(sr*.05));delay.assign(size_t(std::ceil(sr*.5))+3,{0,0});pos=0;delaySmooth=0;lp={};}
 std::array<float,2> Processor::Path::run(float l,float r,float ds,float damping,float width,float gain,float pan,float mute,float smooth){
@@ -27,32 +33,50 @@ std::array<float,2> Processor::Path::run(float l,float r,float ds,float damping,
  float mid=(wet[0]+wet[1])*.5f,side=(wet[0]-wet[1])*.5f*width;
  return {(mid+side)*gain*(1-std::max(0.f,pan))*(1-mute),(mid-side)*gain*(1+std::min(0.f,pan))*(1-mute)};
 }
-void Processor::prepareToPlay(double sr,int){ready=false;stopIRWorker();clearAudition();rate=sr;for(int i=0;i<2;++i)engines[size_t(i)].prepare(sr,i);dry={};cursor=0;low={};envelope=0;gateGain=1;smooth=float(1-std::exp(-1/(.02*sr)));for(size_t i=0;i<count;++i)smoothed[i]=values[i]->load();for(size_t e=0;e<2;++e)engines[e].delaySmooth=smoothed[e*6]*float(sr*.001);setLatencySamples(128);for(int e=0;e<2;++e){try{auto source=sourceFor(e,irPath(e),sr);auto edited=evasion::transformIR(source.ir,source.rate,sr,editFor(e));engines[size_t(e)].conv->prepare(edited,128);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,edited,sr);}catch(const std::exception& ex){auto source=sourceFor(e,{},sr);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,source.ir,sr);irViews[size_t(e)].status=ex.what();}}ready=true;stopWorker.store(false);irWorker=std::thread([this]{runIRWorker();});}
+void Processor::prepareToPlay(double sr,int){ready=false;stopIRWorker();clearAudition();rate=sr;align={};alignCursor=0;eq={};crossover={};phaseBlend={};gateControl={};analyzer.reset(sr);routeMode=requestedRoute=int(values[45]->load());routeGain=1;for(int i=0;i<2;++i)engines[size_t(i)].prepare(sr,i);dry={};cursor=0;low={};envelope=0;gateGain=1;smooth=float(1-std::exp(-1/(.02*sr)));for(size_t i=0;i<count;++i)smoothed[i]=values[i]->load();for(size_t e=0;e<2;++e)engines[e].delaySmooth=smoothed[e*6]*float(sr*.001);setLatencySamples(256);for(int e=0;e<2;++e){try{auto source=sourceFor(e,irPath(e),sr);auto edited=evasion::transformIR(source.ir,source.rate,sr,editFor(e));engines[size_t(e)].conv->prepare(edited,128);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,edited,sr);}catch(const std::exception& ex){auto source=sourceFor(e,{},sr);std::lock_guard<std::mutex> lock(irMutex);irViews[size_t(e)]=makeView(source,source.ir,sr);irViews[size_t(e)].status=ex.what();}}ready=true;stopWorker.store(false);irWorker=std::thread([this]{runIRWorker();});}
 void Processor::process(juce::AudioBuffer<float>& b,juce::MidiBuffer& messages,bool bypassed){
  juce::ScopedNoDenormals noDenormals;
- if(!ready||b.getNumChannels()<2)return;
+ if(!ready)return;
+ auto input=getBusBuffer(b,true,0);auto output=getBusBuffer(b,false,0);auto sidechain=getBusBuffer(b,true,1);if(output.getNumChannels()<2||input.getNumChannels()<1)return;externalAvailable.store(sidechain.getNumChannels()>0);
  for(const auto metadata:messages){auto m=metadata.getMessage();if(m.isController())midi.onCC(m.getChannel(),m.getControllerNumber(),m.getControllerValue(),[this](size_t i,float v)noexcept{parameters[i]->setValueNotifyingHost(v);});}
  messages.clear();
  std::array<float,count> target{};for(size_t i=0;i<count;++i)target[i]=values[i]->load();if(bypassed)target[17]=1;
  if(auditionRetired.load(std::memory_order_acquire)==nullptr){if(auto* next=auditionPending.exchange(nullptr,std::memory_order_acq_rel)){auditionRetired.store(auditionActive.release(),std::memory_order_release);auditionActive.reset(next);auditionPos=0;}}
- auto* left=b.getWritePointer(0);auto* right=b.getWritePointer(1);bool mono=getTotalNumInputChannels()==1;float peakL=0,peakR=0;
+ auto* left=output.getWritePointer(0);auto* right=output.getWritePointer(1);auto* inL=input.getReadPointer(0);auto* inR=input.getReadPointer(input.getNumChannels()>1?1:0);float peakL=0,peakR=0;
  const auto coef=[this](float hz){return float(1-std::exp(-juce::MathConstants<double>::twoPi*std::min(double(hz),rate*.45)/rate));};
  const auto timeCoef=[this](float ms){return float(1-std::exp(-1/(rate*.001*std::max(1.f,ms))));};
  float dampA=coef(target[1]),dampB=coef(target[7]),hp=coef(target[18]),att=timeCoef(target[22]),rel=timeCoef(target[23]),gateRel=timeCoef(target[26]),duckThreshold=db(target[20]),gateThreshold=db(target[25]);
+ requestedRoute=std::clamp(int(target[45]),0,4);
+ float splitCoef=coef(target[46]),gateAtt=timeCoef(target[49]);int hold=int(rate*.001*target[50]);
+ for(size_t e=0;e<2;++e){size_t i=51+e*11;auto& q=eq[e];q[0].set(evasion::Biquad::make(evasion::Biquad::lowShelf,rate,target[i],target[i+1]));q[1].set(evasion::Biquad::make(evasion::Biquad::bell,rate,target[i+2],target[i+3],target[i+4]));q[2].set(evasion::Biquad::make(evasion::Biquad::highShelf,rate,target[i+5],target[i+6]));q[3].set(evasion::Biquad::make(evasion::Biquad::highShelf,rate,target[i+7],target[i+8]));}
  for(int n=0;n<b.getNumSamples();++n){
   for(size_t i=0;i<count;++i)smoothed[i]+=smooth*(target[i]-smoothed[i]);
-  auto& s=smoothed;float rawL=left[n],rawR=mono?rawL:right[n];
+  auto& s=smoothed;float rawL=inL[n],rawR=inR[n];float ext=0;for(int ch=0;ch<sidechain.getNumChannels();++ch)ext=std::max(ext,std::abs(sidechain.getSample(ch,n)));
   auto drySignal=dry[cursor];dry[cursor]={rawL,rawR};cursor=(cursor+1)%dry.size();
   float l=rawL*db(s[14]),r=rawR*db(s[14]);
-  auto a=engines[0].run(l,r,s[0]*float(rate*.001),dampA,s[2]*.01f,db(s[3]),s[4]*.01f,s[5],smooth);
-  auto z=engines[1].run(l,r,s[6]*float(rate*.001),dampB,s[8]*.01f,db(s[9]),s[10]*.01f,s[11],smooth);
-  float detector=std::max(std::abs(l),std::abs(r));envelope+=(detector>envelope?att:rel)*(detector-envelope);
+  // All routes use a fixed 256-sample host latency. Serial cascades two 128-sample kernels.
+  float step=float(1/(rate*.015));if(requestedRoute!=routeMode){routeGain=std::max(0.f,routeGain-step);if(routeGain<=0){routeMode=requestedRoute;align={};}}else routeGain=std::min(1.f,routeGain+step);
+  auto mode=static_cast<evasion::Route>(routeMode);
+  crossover[0]+=splitCoef*(l-crossover[0]);crossover[1]+=splitCoef*(r-crossover[1]);auto ins=evasion::routeInput(mode,{l,r},crossover);
+  auto a=engines[0].run(ins.a[0],ins.a[1],s[0]*float(rate*.001),dampA,s[2]*.01f,db(s[3]),s[4]*.01f,s[5],smooth);
+  for(auto& q:eq[0])a=q.run(a,smooth);
+  float polA=1-2*s[61],polB=1-2*s[72];for(auto& x:a)x*=polA;
+  if(mode==evasion::Route::serial)ins.b=a;
+  auto z=engines[1].run(ins.b[0],ins.b[1],s[6]*float(rate*.001),dampB,s[8]*.01f,db(s[9]),s[10]*.01f,s[11],smooth);
+  for(auto& q:eq[1])z=q.run(z,smooth);for(auto& x:z)x*=polB;
+  auto da=align[0][alignCursor],dz=align[1][alignCursor];align[0][alignCursor]=a;align[1][alignCursor]=z;alignCursor=(alignCursor+1)%128;
+  a=da;if(mode!=evasion::Route::serial)z=dz;
+  float soloA=s[60],soloB=s[71];for(auto& x:a)x*=1-soloB*(1-soloA);for(auto& x:z)x*=1-soloA*(1-soloB);
+  float detector=(target[48]>.5f&&sidechain.getNumChannels()>0)?ext:std::max(std::abs(l),std::abs(r));envelope+=(detector>envelope?att:rel)*(detector-envelope);
   float comp=std::pow(std::max(1.f,envelope/std::max(duckThreshold,1e-9f)),1.f/std::max(1.f,s[21])-1.f);
-  float duckGain=1-s[19]*.01f*(1-comp);float gateTarget=envelope>=gateThreshold?1.f:0.f;gateGain+=(gateTarget>gateGain?att:gateRel)*(gateTarget-gateGain);
+  float duckGain=1-s[19]*.01f*(1-comp);gateGain=gateControl.run(std::max(std::abs(l),std::abs(r)),gateThreshold,hold,gateAtt,gateRel);
   float dynamic=duckGain*(1-s[24]*(1-gateGain)),m=s[12]*.01f,mix=s[13]*.01f,wetSolo=s[16],outGain=db(s[15]),inGain=db(s[14]);
+  evasion::Stereo combined{};
+  if(mode==evasion::Route::parallel||mode==evasion::Route::serial)combined=phaseBlend.run(a,z,m,s[47],smooth);
+  else{for(auto& v:a)v*=2*(1-m);for(auto& v:z)v*=2*m;combined=evasion::routeOutput(mode,a,z);}
   std::array<float,2> out{};
-  for(size_t c=0;c<2;++c){float wet=(a[c]*(1-m)+z[c]*m);low[c]+=hp*(wet-low[c]);wet=(wet-low[c])*dynamic;float active=((1-wetSolo)*(1-mix)*drySignal[c]*inGain+(mix+(1-mix)*wetSolo)*wet)*outGain;out[c]=active*(1-s[17])+drySignal[c]*s[17];}
-  if(auditionActive&&auditionPos<auditionActive->samples.size()){auto sample=auditionActive->samples[auditionPos++];if(!bypassed&&s[17]<.5f&&!isNonRealtime()){out[0]+=sample[0];out[1]+=sample[1];}}left[n]=out[0];right[n]=out[1];peakL=std::max(peakL,std::abs(out[0]));peakR=std::max(peakR,std::abs(out[1]));
+  for(size_t c=0;c<2;++c){float wet=combined[c]*routeGain;low[c]+=hp*(wet-low[c]);wet=(wet-low[c])*dynamic;float active=((1-wetSolo)*(1-mix)*drySignal[c]*inGain+(mix+(1-mix)*wetSolo)*wet)*outGain;out[c]=active*(1-s[17])+drySignal[c]*s[17];}
+  if(auditionActive&&auditionPos<auditionActive->samples.size()){auto sample=auditionActive->samples[auditionPos++];if(!bypassed&&s[17]<.5f&&!isNonRealtime()){out[0]+=sample[0];out[1]+=sample[1];}}left[n]=out[0];right[n]=out[1];analyzer.push(out[0],out[1]);peakL=std::max(peakL,std::abs(out[0]));peakR=std::max(peakR,std::abs(out[1]));
  }
  outputL.store(peakL);outputR.store(peakR);
 }
@@ -78,8 +102,8 @@ void Processor::applyFactoryPreset(int i){
  for(size_t j=0;j<count;++j){auto* q=parameters[j];q->beginChangeGesture();q->setValueNotifyingHost(q->convertTo0to1(settings[j]));q->endChangeGesture();}
  factoryProgram.store(i);
 }
-bool Processor::isFavourite(const juce::String& key)const{std::lock_guard<std::mutex> lock(irMutex);return favouriteKeys.contains(key);}
-void Processor::toggleFavourite(const juce::String& key){std::lock_guard<std::mutex> lock(irMutex);if(favouriteKeys.contains(key))favouriteKeys.removeString(key);else favouriteKeys.add(key);}
+bool Processor::isFavourite(const juce::String& key)const{std::lock_guard<std::mutex> lock(irMutex);return favouriteKeys.contains(key)||readGlobalFavourites().contains(key);}
+void Processor::toggleFavourite(const juce::String& key){std::lock_guard<std::mutex> lock(irMutex);juce::InterProcessLock diskLock("LibertyEvasionFavorites");if(!diskLock.enter(1000))return;auto global=readGlobalFavourites();bool was=global.contains(key)||favouriteKeys.contains(key);if(was){global.removeString(key);favouriteKeys.removeString(key);}else{global.addIfNotAlreadyThere(key);favouriteKeys.addIfNotAlreadyThere(key);}auto file=favouriteFile();file.getParentDirectory().createDirectory();file.replaceWithText(global.joinIntoString("\n"));diskLock.exit();}
 void Processor::requestIRExport(int e,const juce::String& path){std::lock_guard<std::mutex> lock(irMutex);exportEngine=e;exportPath=path;}
 void Processor::clearAudition(){delete auditionPending.exchange(nullptr);delete auditionRetired.exchange(nullptr);auditionActive.reset();auditionPos=0;auditionRequest.store(-1);}
 void Processor::processLibraryJobs(){
@@ -95,7 +119,7 @@ void Processor::runIRWorker(){
  std::array<juce::String,2> lastPath;std::array<std::array<float,9>,2> last{};for(auto& v:last)v.fill(-9999);
  std::array<IRSource,2> sources;std::array<bool,2> cached{};std::array<unsigned,2> revision{};
  while(!stopWorker.load()){
-  processLibraryJobs();
+  analyzer.update();processLibraryJobs();
   for(int e=0;e<2&&!stopWorker.load();++e){size_t k=size_t(e);auto& engine=engines[k];delete engine.retired.exchange(nullptr,std::memory_order_acq_rel);
    auto path=irPath(e);std::array<float,9> edit{};for(size_t j=0;j<9;++j)edit[j]=values[27+k*9+j]->load();
    auto rev=irRevision[k].load();if(last[k]==edit&&lastPath[k]==path&&revision[k]==rev)continue;
@@ -122,7 +146,7 @@ void Processor::getStateInformation(juce::MemoryBlock& dest){
 }
 bool Processor::importPresetData(const juce::MemoryBlock& data){if(data.getSize()>16*1024*1024)return false;auto xml=getXmlFromBinary(data.getData(),int(data.getSize()));if(!xml||!xml->hasTagName("EVASION"))return false;setStateInformation(data.getData(),int(data.getSize()));return true;}
 void Processor::setStateInformation(const void* data,int size){
- if(auto xml=getXmlFromBinary(data,size)){auto root=juce::ValueTree::fromXml(*xml);if(!root.hasType("EVASION"))return;factoryProgram.store(int(root.getProperty("factoryProgram",-1)));root.removeProperty("factoryProgram",nullptr);auto fav=root.getChildWithName("FAVOURITES");auto assets=root.getChildWithName("IR_ASSETS");{std::lock_guard<std::mutex> lock(irMutex);irPaths[0]=assets.getProperty("a",juce::String()).toString();irPaths[1]=assets.getProperty("b",juce::String()).toString();for(auto& rev:irRevision)rev.fetch_add(1);favouriteKeys.clear();for(int i=0;i<fav.getNumChildren();++i)favouriteKeys.addIfNotAlreadyThere(fav.getChild(i).getProperty("key").toString());irLibrary.clear();for(int i=0;i<assets.getNumChildren();++i)irLibrary.addIfNotAlreadyThere(assets.getChild(i).getProperty("path").toString());}if(fav.isValid())root.removeChild(fav,nullptr);if(assets.isValid())root.removeChild(assets,nullptr);reduced.store(bool(root.getProperty("reduced",false)));lighter.store(bool(root.getProperty("lighter",false)));auto maps=root.getChildWithName("MIDI");evasion::MidiLearn<count>::Snapshot snap{};if(maps.isValid()){for(size_t i=0;i<count;++i)snap[i]=uint64_t(maps.getProperty(juce::Identifier(specs[i].id)).toString().getHexValue64());root.removeChild(maps,nullptr);}midi.restore(snap);auto user=root.getChildWithName("USER_PRESET");savedPreset=user.isValid()&&user.getNumChildren()>0?user.getChild(0).createCopy():juce::ValueTree{};if(user.isValid())root.removeChild(user,nullptr);root.removeProperty("reduced",nullptr);root.removeProperty("lighter",nullptr);state.replaceState(root);}
+ if(auto xml=getXmlFromBinary(data,size)){auto root=juce::ValueTree::fromXml(*xml);if(!root.hasType("EVASION"))return;factoryProgram.store(int(root.getProperty("factoryProgram",-1)));root.removeProperty("factoryProgram",nullptr);auto fav=root.getChildWithName("FAVOURITES");auto assets=root.getChildWithName("IR_ASSETS");{std::lock_guard<std::mutex> lock(irMutex);irPaths[0]=assets.getProperty("a",juce::String()).toString();irPaths[1]=assets.getProperty("b",juce::String()).toString();for(auto& rev:irRevision)rev.fetch_add(1);favouriteKeys=readGlobalFavourites();for(int i=0;i<fav.getNumChildren();++i)favouriteKeys.addIfNotAlreadyThere(fav.getChild(i).getProperty("key").toString());irLibrary.clear();for(int i=0;i<assets.getNumChildren();++i)irLibrary.addIfNotAlreadyThere(assets.getChild(i).getProperty("path").toString());}if(fav.isValid())root.removeChild(fav,nullptr);if(assets.isValid())root.removeChild(assets,nullptr);reduced.store(bool(root.getProperty("reduced",false)));lighter.store(bool(root.getProperty("lighter",false)));auto maps=root.getChildWithName("MIDI");evasion::MidiLearn<count>::Snapshot snap{};if(maps.isValid()){for(size_t i=0;i<count;++i)snap[i]=uint64_t(maps.getProperty(juce::Identifier(specs[i].id)).toString().getHexValue64());root.removeChild(maps,nullptr);}midi.restore(snap);auto user=root.getChildWithName("USER_PRESET");savedPreset=user.isValid()&&user.getNumChildren()>0?user.getChild(0).createCopy():juce::ValueTree{};if(user.isValid())root.removeChild(user,nullptr);root.removeProperty("reduced",nullptr);root.removeProperty("lighter",nullptr);state.replaceState(root);}
 }
 juce::AudioProcessorEditor* Processor::createEditor(){return new Editor(*this);}
 }

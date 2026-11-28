@@ -5,6 +5,8 @@
 #include "MidiLearn.hpp"
 #include "IRLoader.hpp"
 #include "FactoryLibrary.hpp"
+#include "AdvancedDSP.hpp"
+#include "Analyzer.hpp"
 #include <array>
 #include <atomic>
 #include <vector>
@@ -33,7 +35,35 @@ inline constexpr Spec specs[]={
  {"b_fadeout","B IR fade out",0,50,10,0.1f, "%"},
  {"b_earlylate","B Early / late balance",-100,100,0,0.1f, "%"},
  {"b_reverse","B Reverse impulse",0,1,0,1, ""},
- {"b_normalize","B Normalize IR",0,1,0,1, ""}
+ {"b_normalize","B Normalize IR",0,1,0,1, ""},
+ {"routing","Routing",0,4,0,1,""},
+ {"split","Frequency split",40,12000,900,1,"Hz"},
+ {"phase","Phase-aware morph",0,1,0,1,""},
+ {"sidechain","External sidechain",0,1,0,1,""},
+ {"gateAttack","Gate attack",1,200,12,0.1f,"ms"},
+ {"gateHold","Gate hold",0,1000,0,1,"ms"},
+ {"a_lowHz","A Low shelf frequency",40,500,120,1,"Hz"},
+ {"a_lowGain","A Low shelf gain",-18,18,0,0.1f,"dB"},
+ {"a_midHz","A Mid frequency",100,12000,1500,1,"Hz"},
+ {"a_midGain","A Mid gain",-18,18,0,0.1f,"dB"},
+ {"a_midQ","A Mid Q",0.25f,8,0.707f,0.001f,""},
+ {"a_highHz","A High shelf frequency",1000,18000,6000,1,"Hz"},
+ {"a_highGain","A High shelf gain",-18,18,0,0.1f,"dB"},
+ {"a_dampHz","A Damping shelf frequency",500,18000,5000,1,"Hz"},
+ {"a_dampGain","A Damping shelf gain",-24,0,0,0.1f,"dB"},
+ {"a_solo","A Solo",0,1,0,1,""},
+ {"a_polarity","A Invert polarity",0,1,0,1,""},
+ {"b_lowHz","B Low shelf frequency",40,500,120,1,"Hz"},
+ {"b_lowGain","B Low shelf gain",-18,18,0,0.1f,"dB"},
+ {"b_midHz","B Mid frequency",100,12000,1500,1,"Hz"},
+ {"b_midGain","B Mid gain",-18,18,0,0.1f,"dB"},
+ {"b_midQ","B Mid Q",0.25f,8,0.707f,0.001f,""},
+ {"b_highHz","B High shelf frequency",1000,18000,6000,1,"Hz"},
+ {"b_highGain","B High shelf gain",-18,18,0,0.1f,"dB"},
+ {"b_dampHz","B Damping shelf frequency",500,18000,5000,1,"Hz"},
+ {"b_dampGain","B Damping shelf gain",-24,0,0,0.1f,"dB"},
+ {"b_solo","B Solo",0,1,0,1,""},
+ {"b_polarity","B Invert polarity",0,1,0,1,""}
 };
 inline constexpr size_t count=sizeof(specs)/sizeof(specs[0]);
 inline int indexOf(const juce::String& id){for(size_t i=0;i<count;++i)if(id==specs[i].id)return int(i);return -1;}
@@ -68,7 +98,16 @@ class Processor final:public juce::AudioProcessor {
   std::array<float,2> run(float l,float r,float delaySamples,float damping,float width,float gain,float pan,float mute,float smooth);
  };
  std::array<Path,2> engines;
- std::array<std::array<float,2>,128> dry{};
+ std::array<std::array<float,2>,256> dry{};
+ std::array<std::array<evasion::Stereo,128>,2> align{};
+ size_t alignCursor=0;
+ std::array<std::array<evasion::Biquad,4>,2> eq{};
+ evasion::Stereo crossover{};
+ evasion::PhaseBlend phaseBlend;
+ evasion::Gate gateControl;
+ int routeMode=0,requestedRoute=0;
+ float routeGain=1;
+ Analyzer analyzer;
  size_t cursor=0;
  double rate=48000;
  float smooth=.001f, envelope=0, gateGain=1;
@@ -88,7 +127,7 @@ class Processor final:public juce::AudioProcessor {
  void runIRWorker();
  evasion::IREdit editFor(int) const;
  IRSource sourceFor(int,const juce::String&,double) const;
- std::atomic<double> tail{4.5};
+ std::atomic<double> tail{9.1};
  std::atomic<int> factoryProgram{-1};
  juce::StringArray favouriteKeys;
  struct Audition {std::vector<std::array<float,2>> samples;};
@@ -105,6 +144,8 @@ public:
  juce::AudioProcessorValueTreeState state;
  evasion::MidiLearn<count> midi;
  std::atomic<float> outputL{0},outputR{0};
+ std::atomic<bool> externalAvailable{false};
+ AnalysisView analysisView()const{return analyzer.snapshot();}
  std::atomic<bool> reduced{false},lighter{false};
  juce::ValueTree savedPreset;
  Processor();

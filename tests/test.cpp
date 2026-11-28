@@ -2,6 +2,7 @@
 #include "MidiLearn.hpp"
 #include "IRTransform.hpp"
 #include "FactoryLibrary.hpp"
+#include "AdvancedDSP.hpp"
 #include <set>
 #include <string>
 #include <chrono>
@@ -37,4 +38,13 @@ int main(){
     auto measure=[&](TrueStereoConvolver& engine,std::vector<std::array<float,2>>& out){auto start=std::chrono::steady_clock::now();for(float v:samples)out.push_back(engine.process(v,v*.5f));return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();};
     std::vector<std::array<float,2>> before,after;before.reserve(samples.size());after.reserve(samples.size());auto m1=measure(old,before),m2=measure(optimized,after);float err=0;for(size_t i=0;i<before.size();++i)for(size_t c=0;c<2;++c)err=std::max(err,std::abs(before[i][c]-after[i][c]));assert(err<1e-4f);
     std::cout<<"FFT benchmark full-spectrum ms="<<m1<<" half-spectrum ms="<<m2<<" full bytes="<<old.spectralBytes()<<" half bytes="<<optimized.spectralBytes()<<" max delta="<<err<<"\n";
+    for(auto route:{Route::parallel,Route::serial,Route::stereo,Route::midSide,Route::frequency}){
+     Stereo x{.3f,-.2f},lo{.1f,-.05f};auto input=routeInput(route,x,lo);
+     if(route==Route::midSide||route==Route::stereo||route==Route::frequency){auto result=routeOutput(route,input.a,input.b);assert(std::abs(result[0]-x[0])<1e-6f&&std::abs(result[1]-x[1])<1e-6f);}
+    }
+    for(auto kind:{Biquad::bell,Biquad::lowShelf,Biquad::highShelf}){Biquad filter;filter.set(Biquad::make(kind,48000,1000,0));for(int n=0;n<1000;++n){Stereo x{rnd(gen),rnd(gen)};auto y=filter.run(x,.01f);assert(std::abs(x[0]-y[0])<1e-6f&&std::abs(x[1]-y[1])<1e-6f);}}
+    Biquad boost;boost.set(Biquad::make(Biquad::bell,48000,1000,6));double inEnergy=0,outEnergy=0;for(int n=0;n<48000;++n){float x=std::sin(6.283185307179586*1000*n/48000);auto y=boost.run({x,x},.01f);if(n>24000){inEnergy+=x*x;outEnergy+=y[0]*y[0];}}assert(std::abs(10*std::log10(outEnergy/inEnergy)-6)<.1);
+    Gate gate;gate.run(1,.5f,5,1,1);for(int n=0;n<4;++n)assert(gate.run(0,.5f,5,1,1)==1);assert(gate.run(0,.5f,5,1,1)==0);
+    PhaseBlend phase;for(int n=0;n<1000;++n){auto y=phase.run({1,1},{-1,-1},.5f,1,.01f);assert(std::isfinite(y[0]));}
+    std::cout<<"PASS: split reconstruction, EQ unity and boost, gate hold, bounded phase correction\n";
 }
