@@ -1,0 +1,38 @@
+name: Evasion v0.1 - DSP core
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  core:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            name: macOS ARM64
+            flags: -DCMAKE_OSX_ARCHITECTURES=arm64
+          - os: windows-2022
+            name: Windows x64
+            flags: -A x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build ${{ matrix.flags }} -DCMAKE_BUILD_TYPE=Release
+      - name: Build DSP core tests
+        run: cmake --build build --config Release
+      - name: Run tests
+        run: ctest --test-dir build -C Release --output-on-failure -V
+      - name: Upload test artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: evasion-v0.1-core-${{ matrix.os }}
+          path: |
+            build/evasion_tests
+            build/Release/evasion_tests.exe
+            build/Testing/Temporary/LastTest.log
+          if-no-files-found: error
